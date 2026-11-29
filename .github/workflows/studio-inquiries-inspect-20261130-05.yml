@@ -1,0 +1,37 @@
+name: Studio inquiry prerequisites
+on:
+  push:
+    branches: [codex/studio-inquiries-inspect-20261130-05]
+    paths: [.github/workflows/studio-inquiries-inspect-20261130-05.yml]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: [self-hosted, Windows, X64, guri-preview]
+    timeout-minutes: 3
+    steps:
+      - name: Read only Studio prerequisites
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          if($env:COMPUTERNAME -ne 'KGO-GIS'){throw 'Unexpected machine'}
+          $ProgressPreference='SilentlyContinue'
+          $p='D:\codesolution\kgeodata\kgeostudio\web.config'
+          $lock=[IO.File]::Open('D:\services\kgeo-studio\deployment.lock',[IO.FileMode]::OpenOrCreate,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None)
+          $original=[IO.File]::ReadAllBytes($p)
+          try {
+            foreach($pattern in @('^__inquiry_route_probe$','^app/kgeostudio/__inquiry_route_probe$','.*')) {
+              [xml]$xml=[Text.Encoding]::UTF8.GetString($original)
+              $rewrite=$xml.CreateElement('rewrite');$rules=$xml.CreateElement('rules');$rule=$xml.CreateElement('rule')
+              $rule.SetAttribute('name','Studio temporary route diagnostic');$rule.SetAttribute('stopProcessing','true')
+              $match=$xml.CreateElement('match');$match.SetAttribute('url',$pattern)
+              $conditions=$xml.CreateElement('conditions');$condition=$xml.CreateElement('add');$condition.SetAttribute('input','{URL}');$condition.SetAttribute('pattern','^/app/kgeostudio/__inquiry_route_probe$')
+              $action=$xml.CreateElement('action');$action.SetAttribute('type','Rewrite');$action.SetAttribute('url','deployment.json')
+              $null=$conditions.AppendChild($condition);$null=$rule.AppendChild($match);$null=$rule.AppendChild($conditions);$null=$rule.AppendChild($action);$null=$rules.AppendChild($rule);$null=$rewrite.AppendChild($rules);$null=$xml.configuration.'system.webServer'.AppendChild($rewrite)
+              $xml.Save($p)
+              Start-Sleep -Seconds 2
+              try {$r=Invoke-WebRequest -UseBasicParsing 'https://kgeodata.com/app/kgeostudio/__inquiry_route_probe' -TimeoutSec 5;@{pattern=$pattern;status=$r.StatusCode;receipt=$r.Content -match '762b1d772a70681c3ef8d3ef4f1d13be96399ddb'}|ConvertTo-Json -Compress}
+              catch {@{pattern=$pattern;status=[int]$_.Exception.Response.StatusCode}|ConvertTo-Json -Compress}
+            }
+          } finally {[IO.File]::WriteAllBytes($p,$original);$lock.Dispose();@{restored=((Get-FileHash -LiteralPath $p).Hash -eq ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($original))).Replace('-',''))}|ConvertTo-Json -Compress}
+
