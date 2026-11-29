@@ -1,0 +1,27 @@
+name: Studio inquiry prerequisites
+on:
+  push:
+    branches: [codex/studio-inquiries-inspect-20261130-07]
+    paths: [.github/workflows/studio-inquiries-inspect-20261130-07.yml]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: [self-hosted, Windows, X64, guri-preview]
+    timeout-minutes: 3
+    steps:
+      - name: Read only Studio prerequisites
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          if($env:COMPUTERNAME -ne 'KGO-GIS'){throw 'Unexpected machine'}
+          $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
+          foreach($p in @('D:\codesolution\kgeodata','D:\codesolution\kgeodata\kgeostudio','D:\services\kgeo-studio')){
+            $a=Get-Acl -LiteralPath $p
+            @{path=$p;owner=$a.Owner;protected=$a.AreAccessRulesProtected;rules=@($a.Access|Select-Object IdentityReference,FileSystemRights,AccessControlType,IsInherited,InheritanceFlags)}|ConvertTo-Json -Depth 4
+          }
+          $r=Get-Content -LiteralPath 'D:\services\kgeo-studio\inquiry-runtime.json' -Raw|ConvertFrom-Json
+          $t=Get-ScheduledTask -TaskName 'KGEO-Studio-Inquiries'
+          @{runtime=$r.revision;taskState=[string]$t.State;identity=$identity.Name;workingDirectory=$t.Actions[0].WorkingDirectory}|ConvertTo-Json -Compress
+          Get-ChildItem -LiteralPath 'D:\services\kgeo-studio' -Directory -Filter 'stage-*'|Sort-Object LastWriteTime -Descending|Select-Object -First 1|ForEach-Object{$a=Get-Acl -LiteralPath $_.FullName;@{stage=$_.Name;owner=$a.Owner;rules=@($a.Access|Select-Object IdentityReference,FileSystemRights,AccessControlType,IsInherited)}|ConvertTo-Json -Depth 4}
+
