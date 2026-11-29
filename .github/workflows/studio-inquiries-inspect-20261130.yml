@@ -1,0 +1,22 @@
+name: Studio inquiry prerequisites
+on:
+  push:
+    branches: [codex/studio-inquiries-inspect-20261130]
+    paths: [.github/workflows/studio-inquiries-inspect-20261130.yml]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: [self-hosted, Windows, X64, guri-preview]
+    timeout-minutes: 3
+    steps:
+      - name: Read only Studio prerequisites
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          if($env:COMPUTERNAME -ne 'KGO-GIS'){throw 'Unexpected machine'}
+          $identity=[Security.Principal.WindowsIdentity]::GetCurrent()
+          $ports=@(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object {$_.LocalPort -eq 8795} | Select-Object LocalAddress,LocalPort)
+          $tasks=@(Get-ScheduledTask -TaskName 'KGEO-Studio-Inquiries' -ErrorAction SilentlyContinue | Select-Object TaskName,State)
+          $receipt=Get-Content -LiteralPath 'D:\codesolution\kgeodata\kgeostudio\deployment.json' -Raw|ConvertFrom-Json
+          [ordered]@{machine=$env:COMPUTERNAME;node=(& node --version);identity=$identity.Name;ports=$ports;tasks=$tasks;sourceCommit=$receipt.sourceCommit;privateExists=(Test-Path -LiteralPath 'D:\services\kgeo-studio\private');runtimeExists=(Test-Path -LiteralPath 'D:\services\kgeo-studio\inquiry-runtime.json');rewriteExists=(Test-Path -LiteralPath "$env:windir\System32\inetsrv\rewrite.dll")} | ConvertTo-Json -Depth 5
