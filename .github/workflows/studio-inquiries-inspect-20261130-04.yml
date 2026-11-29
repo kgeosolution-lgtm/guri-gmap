@@ -1,0 +1,33 @@
+name: Studio inquiry prerequisites
+on:
+  push:
+    branches: [codex/studio-inquiries-inspect-20261130-04]
+    paths: [.github/workflows/studio-inquiries-inspect-20261130-04.yml]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: [self-hosted, Windows, X64, guri-preview]
+    timeout-minutes: 3
+    steps:
+      - name: Read only Studio prerequisites
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          if($env:COMPUTERNAME -ne 'KGO-GIS'){throw 'Unexpected machine'}
+          $appcmd="$env:windir\System32\inetsrv\appcmd.exe"
+          & $appcmd list vdir /text:app.name,physicalPath
+          & $appcmd list config /section:system.webServer/rewrite/rules
+          foreach($p in @('D:\web.config','D:\codesolution\web.config','D:\codesolution\kgeodata\web.config','C:\inetpub\wwwroot\web.config')){
+            if(Test-Path -LiteralPath $p){
+              [xml]$xml=Get-Content -LiteralPath $p -Raw
+              $rules=@($xml.configuration.'system.webServer'.rewrite.rules.rule | ForEach-Object { @{name=$_.name;stop=$_.stopProcessing;match=$_.match.url;action=$_.action.type;destination=([string]$_.action.url).Split('?')[0]} })
+              @{config=$p;rules=$rules} | ConvertTo-Json -Depth 6
+            }
+          }
+          Get-ChildItem -LiteralPath 'D:\services\kgeo-studio' -Directory -Filter 'failed-*' | Sort-Object LastWriteTime -Descending | Select-Object -First 2 | ForEach-Object {
+            $p=Join-Path $_.FullName 'web.config'
+            [xml]$xml=Get-Content -LiteralPath $p -Raw
+            @{failed=$_.Name;rewrite=$xml.configuration.'system.webServer'.rewrite.OuterXml;configHash=(Get-FileHash -LiteralPath $p).Hash} | ConvertTo-Json
+          }
+          $LASTEXITCODE=0
