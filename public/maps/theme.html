@@ -689,19 +689,30 @@ const GROUPS={
    ...trailThemes('가을')
  }},
  '시즌·겨울':{ icon:'겨울', accent:'#35679A', themes:{   /* 2026-11 오픈 시즌. 한파쉼터·제설함·결빙취약구간(선+시종점) + 둘레길·등산로 4종(가을과 같은 정의) */
-   '한파쉼터':{listTime:true,c:'#2F6FE4',sym:'winter_shelter',type:'list',src:{url:U('winter_shelter')},
-     fields:{name:['쉼터명','쉼터명칭','시설명','시설명칭','명칭','장소','기관명','건물명','이름']},
+   '한파쉼터':{listTime:true,c:'#2F6FE4',sym:'winter_shelter',type:'list',src:{url:U('guri_shelter')},
+     /* 2026-12-02: 구리통합쉼터(guri_shelter, 무더위+한파 한 레이어)로 교체 — 한파(겨울) 행만 남긴다(rowFilter).
+        항목 이름은 공공데이터 표준(한파쉼터 표준데이터)과 단순 이름을 모두 받는다 */
+     rowFilter:(r,pv)=>shelterSeason(r)!=='summer',
+     fields:{name:['쉼터명','쉼터명칭','시설명','시설명칭','명칭','장소','기관명','건물명','이름'],
+             addr:['소재지도로명주소','도로명주소','소재지지번주소','지번주소','주소','소재지'],
+             tel:['관리기관전화번호','관리기관연락처','전화번호','연락처','대표전화','전화']},
      guide:'추울 땐 잠시 들어와 몸을 녹이세요<br>누구나 이용할 수 있어요',
-     listSub:(r,pv)=>{ const k=pv(r,['시설구분','구분','시설유형','쉼터유형','유형']); return valOK(k)? String(k) : null; },
-     chips:[{from:['수용인원','이용가능인원'],pre:'👥 ',post:'명'}],
-     pop:[['🏠','시설구분',['시설구분','구분','시설유형','쉼터유형','유형']],
-          ['👥','이용안내',['운영정보','이용대상','이용안내','비고']],
-          ['📅','운영기간',['운영기간','기간']],
-          ['⏰','운영시간',['운영시간','이용시간','평일운영시간']],
-          ['🌙','야간·주말',(r,pv)=>{ const a=pv(r,['야간운영','야간개방','야간운영여부']), b=pv(r,['주말운영','주말개방','휴일운영','주말운영여부']);
-            const yes=v=>valOK(v)&&!/^(n|no|x|-|미운영|불가|없음)$/i.test(String(v).trim());
-            const out=[yes(a)?'야간 운영':null,yes(b)?'주말·휴일 운영':null].filter(Boolean); return out.length? out.join(' · ') : null; }]],
-     hidePat:/야간|주말|휴일|수용인원|시설구분/,
+     listSub:(r,pv)=>{ const k=pv(r,['시설유형구분','시설구분','시설유형','쉼터유형','구분','유형']); return valOK(k)? String(k) : null; },
+     chips:[{from:['수용가능인원','수용인원','이용가능인원'],pre:'👥 ',post:'명'}],
+     pop:[['🏠','시설구분',['시설유형구분','시설구분','시설유형','쉼터유형','구분','유형']],
+          ['📅','운영기간',(r,pv)=>{ const a=pv(r,['한파운영기간','운영기간','기간']); if(valOK(a)) return String(a);
+            const s=pv(r,['운영시작일','운영시작일자','한파운영시작일']), e=pv(r,['운영종료일','운영종료일자','한파운영종료일']);
+            return valOK(s)&&valOK(e)? ymd(s)+' ~ '+ymd(e) : null; }],
+          ['⏰','평일',(r,pv)=>hhmmRange(pv(r,['평일운영시간','운영시간','이용시간']),pv(r,['평일운영시작시각','평일운영시작시간','운영시작시각']),pv(r,['평일운영종료시각','평일운영종료시간','운영종료시각']))],
+          ['🗓️','토요일',(r,pv)=>hhmmRange(pv(r,['토요일운영시간','주말운영시간']),pv(r,['토요일운영시작시각','토요일운영시작시간']),pv(r,['토요일운영종료시각','토요일운영종료시간']))],
+          ['🗓️','일·공휴일',(r,pv)=>hhmmRange(pv(r,['공휴일운영시간','일요일운영시간','휴일운영시간']),pv(r,['공휴일운영시작시각','공휴일운영시작시간','일요일운영시작시각']),pv(r,['공휴일운영종료시각','공휴일운영종료시간','일요일운영종료시각']))],
+          ['🌙','야간·주말',(r,pv)=>{ const a=pv(r,['야간개방여부','야간운영','야간개방','야간운영여부']), b=pv(r,['주말개방여부','주말운영','주말개방','휴일운영','주말운영여부','공휴일개방여부']);
+            const out=[yesish(a)?'야간 운영':null,yesish(b)?'주말·휴일 운영':null].filter(Boolean); return out.length? out.join(' · ') : null; }],
+          ['👥','수용인원',(r,pv)=>{ const n=pv(r,['수용가능인원','수용인원','이용가능인원']); return valOK(n)? String(n).replace(/명$/,'')+'명' : null; }],
+          ['🔥','난방기',(r,pv)=>{ const n=pv(r,['난방기보유대수','난방기보유수','난방기대수','난방기']); return valOK(n)&&String(n)!=='0'? (/^\d+$/.test(String(n))? n+'대' : String(n)) : null; }],
+          ['🏢','관리기관',['관리기관명','관리기관','운영기관','관리부서']],
+          ['ℹ️','이용안내',['운영정보','이용대상','이용안내','비고','특이사항']]],
+     hidePat:/야간|주말|휴일|토요일|공휴일|평일|수용|시설유형|시설구분|난방|냉방|관리기관|운영시작|운영종료|운영기간|한파|무더위|쉼터구분|데이터기준|위도|경도|제공기관|순번|id$/i,
      foot:'운영시간은 등록 정보 기준이라 실제와 다를 수 있어요. 한파특보 때는 운영이 늘어날 수 있어요',
      info:'한파를 피해 잠시 쉬어갈 수 있는 난방 쉼터입니다.'},
    '제설함':{routeBy:'addr',c:'#E8940F',sym:'winter_saltbox',type:'list',src:{url:U('winter_saltbox_new')},
@@ -1601,6 +1612,37 @@ function keysOf(r){
   if(!m){ m={}; Object.keys(r).forEach(k=>{ m[k.toLowerCase().replace(/[_\s]/g,'')]=k; }); _keyCache.set(r,m); }
   return m;
 }
+/* ── 통합쉼터(guri_shelter) 도우미 ── */
+/* 행이 어느 계절 쉼터인지: 'winter' | 'summer' | 'both' | null(계절 항목 없음) — 구분값·여부 항목·항목 이름을 모두 본다 */
+function shelterSeason(r){
+  if(!r) return null;
+  const kv=Object.entries(r).filter(([k])=>!/^__/.test(k));
+  const txt=v=>String(v==null?'':v).trim();
+  let w=false,s=false,seen=false;
+  for(const [k,v] of kv){
+    const key=k.toLowerCase(); const val=txt(v);
+    if(/한파|겨울|winter|난방/.test(key)){ seen=true; if(yesish(val)||/한파|겨울|winter/i.test(val)) w=true; continue; }
+    if(/무더위|폭염|여름|summer|냉방/.test(key)){ seen=true; if(yesish(val)||/무더위|폭염|여름|summer/i.test(val)) s=true; continue; }
+    if(/구분|유형|종류|시즌|season|type|시기/.test(key)&&val){
+      if(/한파|겨울|winter/i.test(val)){ seen=true; w=true; }
+      if(/무더위|폭염|여름|summer/i.test(val)){ seen=true; s=true; }
+      if(/겸용|통합|연중|공통|both|all/i.test(val)){ seen=true; w=true; s=true; }
+    }
+  }
+  if(!seen) return null;
+  return w&&s? 'both' : w? 'winter' : s? 'summer' : null;
+}
+function yesish(v){ return valOK(v)&&/^(y|yes|o|true|1|예|운영|개방|가능|있음|해당)$/i.test(String(v).trim()); }
+function ymd(v){ const s=String(v).trim(); const m=s.match(/^(\d{4})[-./]?(\d{2})[-./]?(\d{2})/); return m? `${m[1]}.${+m[2]}.${+m[3]}` : s; }
+function hhmm(v){ const s=String(v==null?'':v).trim(); if(!s) return ''; const m=s.match(/^(\d{1,2}):?(\d{2})(?::\d{2})?$/); return m? `${m[1].padStart(2,'0')}:${m[2]}` : s; }
+/* 운영시간 한 줄: '09:00~18:00' 같은 범위 값이 있으면 그대로, 아니면 시작·종료 시각을 합친다. 둘 다 없으면 null */
+function hhmmRange(range,start,end){
+  if(valOK(range)) return String(range).trim();
+  const a=hhmm(start), b=hhmm(end);
+  if(a&&b) return a+' ~ '+b;
+  if(a||b) return a||b;
+  return null;
+}
 function valOK(v){
   if(v===null||v===undefined) return false;
   const s=String(v).trim();
@@ -2246,6 +2288,7 @@ function rowsFor(t){
   let rows=dataCache[t.src.url];
   if(t.bbox){ const b=t.bbox;
     rows=rows.filter(r=>r.__line||(r.__x>=b[0]&&r.__x<=b[2]&&r.__y>=b[1]&&r.__y<=b[3])); }
+  if(typeof t.rowFilter==='function') rows=rows.filter(r=>{ try{ return !!t.rowFilter(r,pickVal); }catch(e){ return true; } });   /* 테마별 행 거르기(예: 통합쉼터에서 한파만) */
   if(!t.src.catField) return rows;
   const cv=t.src.catValue;
   return Array.isArray(cv)? rows.filter(r=>cv.includes(r[t.src.catField]))
@@ -2254,6 +2297,7 @@ function rowsFor(t){
 function themeOf(r){ /* 행이 속한 테마명 (현재 그룹 기준) */
   for(const [k,t] of Object.entries(groupThemes(curGroup))){
     if(!t.src) continue;
+    if(typeof t.rowFilter==='function'&&!t.rowFilter(r,pickVal)) continue;
     if(t.src.catField? r[t.src.catField]===t.src.catValue : dataCache[t.src.url]?.includes(r)) return k;
   } return null;
 }

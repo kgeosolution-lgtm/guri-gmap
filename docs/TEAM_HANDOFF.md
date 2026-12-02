@@ -1150,3 +1150,10 @@ npm run build, npx prettier --check src public/styles/site-shell.css, git diff -
 - 조치(`scene.html` `mergeSceneFilter`): 웹씬 필터를 읽어 우리 것과 합친다 — 없으면 우리 것, 관계가 같으면 폴리곤을 더함, 웹씬 disjoint + 우리 contains(시 안)면 '시 밖 영역 폴리곤'(시 extent 확장 사각형 − 시 경계, `geometryEngine.difference`)을 제외 목록에 더해 같은 효과, 웹씬 contains + 우리 disjoint 면 웹씬 것 유지. 콘솔 `[3D] 필터 <레이어> | 웹씬 필터 … | 적용 …` 로 확인.
 - `scene-sanitize.mjs` 는 `filter` 를 건드리지 않음(그대로 통과). 웹씬을 저장한 뒤 `npm run build:guri` 로 새 스냅샷을 받아야 반영된다.
 - 검증: scene `node --check`, `npm run build:deploy`, `git diff --check`. 실제 화면은 재빌드 후 담당자 확인. 브랜치 `work/kangmina-3d-merge-filter`.
+
+## 2026-12-02 한파쉼터를 구리통합쉼터(guri_shelter)로 교체 — 한파 행만, 사용자 관점 팝업 (담당: 강민아)
+
+- 담당자가 무더위·한파를 한 레이어로 합친 `Hosted/guri_shelter/FeatureServer` 게시 → 시즌·겨울 '한파쉼터' `src` 를 이 서비스로. `rowFilter`(테마별 행 거르기, `rowsFor`·`themeOf` 에 추가)로 **한파(겨울)·겸용 행만** 남기고 무더위 전용 행은 뺀다. 계절 판정 `shelterSeason(r)`: 구분·유형·시즌류 항목의 값(한파/겨울/무더위/여름/겸용), '한파…여부'·'무더위…여부' 같은 여부 항목, 항목 이름까지 본다. 계절 항목이 전혀 없는 행은 보여 준다(자료 구조를 아직 못 봐서 안전 쪽).
+- 팝업(사용자 관점): 시설구분 · 운영기간(기간 항목 또는 시작일~종료일) · 평일/토요일/일·공휴일 운영시간(범위 항목 또는 시작·종료 시각 합침) · 야간·주말 운영 · 수용인원 · 난방기 · 관리기관 · 이용안내 + 주소·전화(표준 항목명 `소재지도로명주소`·`관리기관전화번호` 등 포함). 원자료 항목(데이터기준일자·위경도·쉼터구분 등)은 `hidePat` 로 숨김. 도우미 `yesish`·`ymd`·`hhmm`·`hhmmRange`.
+- 항목 이름은 공공데이터 표준(한파쉼터 표준데이터)과 단순 이름을 함께 받도록 후보를 넓게 뒀으나 **실제 서비스 항목은 개발 환경에서 못 읽음** → 미리보기에서 담당자 확인 필요(실제 항목 이름이 다르면 후보에 추가).
+- 검증: 하네스 `pw/shelter-test.js`(한파·무더위·겸용 3건 → 칩 '한파쉼터 2', 목록 2건, 팝업 항목 정상·원자료 숨김), 기존 하네스, theme `node --check`, `npm run build:deploy`, `git diff --check`. `docs/DEPLOY_GURI.md` 서비스 목록 갱신. 브랜치 `work/kangmina-shelter-unified`.
