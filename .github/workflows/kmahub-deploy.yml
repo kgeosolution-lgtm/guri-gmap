@@ -36,11 +36,14 @@ jobs:
           Get-CimInstance Win32_Service | Where-Object { $_.Name -like 'actions.runner*' -or $_.PathName -match 'RunnerService|actions-runner' } | ForEach-Object { "$($_.Name) state=$($_.State) start=$($_.StartMode) account=$($_.StartName) path=$($_.PathName)" }
           "=== scheduled tasks mentioning runner"
           try { Get-ScheduledTask -ErrorAction Stop | Where-Object { ($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -match 'runner|run.cmd' -or $_.TaskName -match 'runner' } | ForEach-Object { $i = $_ | Get-ScheduledTaskInfo; "$($_.TaskPath)$($_.TaskName) state=$($_.State) user=$($_.Principal.UserId) logon=$($_.Principal.LogonType) triggers=$(($_.Triggers | ForEach-Object { $_.CimClass.CimClassName }) -join ',') action=$(($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join ' ; ') last=$($i.LastRunTime) result=$($i.LastTaskResult)" } } catch { "tasks: $($_.Exception.Message)" }
-          "=== runner folder"
-          if ($lp) { $dir = Split-Path (Split-Path $lp.ExecutablePath); "dir=$dir"; Get-ChildItem -LiteralPath $dir -Force | Select-Object -First 40 | ForEach-Object { $_.Name } ; "--- recent listener log starts"; Get-ChildItem -LiteralPath (Join-Path $dir '_diag') -Filter 'Runner_*.log' | Sort-Object LastWriteTime -Descending | Select-Object -First 8 | ForEach-Object { "$($_.Name) $($_.Length) $($_.LastWriteTime)" } }
+          "=== service recovery"
+          & sc.exe qfailure 'actions.runner.kgeosolution-lgtm-guri-gmap.kgeodata-guri' 2>&1 | Select-Object -First 12
+          "=== listener log: connection trouble today"
+          $diagDir = 'D:/actions-runner-guri/_diag'
+          Get-ChildItem -LiteralPath $diagDir -Filter 'Runner_*.log' | Sort-Object LastWriteTime -Descending | Select-Object -First 3 | ForEach-Object { "--- $($_.Name) $($_.Length) $($_.LastWriteTime)"; Select-String -LiteralPath $_.FullName -Pattern 'ERR |WARN|disconnect|Retry|expired|refresh|Session|offline|timed out|SocketException|HttpRequestException' | Where-Object { $_.Line -match '^.2026-12-02 0[2-4]:' } | Select-Object -Last 45 | ForEach-Object { if ($_.Line.Length -gt 260) { $_.Line.Substring(0, 260) } else { $_.Line } } }
           "=== admin?"
           ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
           "=== sessions"
           try { & quser 2>&1 | Select-Object -First 8 } catch { "quser: $($_.Exception.Message)" }
           exit 0
-# 1796183406212
+# 1796183460482
