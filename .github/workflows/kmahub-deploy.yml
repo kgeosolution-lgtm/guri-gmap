@@ -13,6 +13,10 @@ jobs:
     runs-on: [self-hosted, Windows, X64, guri-preview]
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: kmahub
       - name: Verify and install into IIS folder
         shell: powershell
         env:
@@ -25,23 +29,49 @@ jobs:
           $backupRoot = 'D:\codesolution\_deploy_backup\kmahub'
           New-Item -ItemType Directory -Force -Path $backupRoot | Out-Null
 
-          $urls = @('http://localhost/app/kmahub/relay.ashx?name=status', 'http://localhost/app/kmahub/')
-          foreach ($u in $urls) {
-            "=== $u"
-            try { $r = Invoke-WebRequest -Uri $u -Headers @{ Host = 'kgeodata.com' } -UseBasicParsing -TimeoutSec 60; "HTTP $($r.StatusCode)"; $body = $r.Content }
-            catch { $resp = $_.Exception.Response; if ($resp) { "HTTP $([int]$resp.StatusCode)"; $sr = New-Object System.IO.StreamReader($resp.GetResponseStream()); $body = $sr.ReadToEnd() } else { "ERR $($_.Exception.Message)"; $body = '' } }
-            $t = [regex]::Replace($body, '<style[^<]*</style>', ''); $t = [regex]::Replace($t, '<[^>]+>', ' '); $t = [System.Net.WebUtility]::HtmlDecode($t); $t = [regex]::Replace($t, '[ `t`r`n]+', ' ')
-            if ($t.Length -gt 3000) { $t = $t.Substring(0, 3000) }
-            $t
+          $src = Join-Path $env:GITHUB_WORKSPACE 'kmahub'
+          $expected = [ordered]@{
+            'data/typhoon/season_2022.json' = '3f3d95c50237fce6a594d76819cdf69a063bf2146d091751e91c179eaade9a42'
+            'index.html' = '2de22974fbfc5f0cef003c98af16ade9c6f983669ce306a4c6cae3e6fbab3489'
+            'relay.ashx' = '0543841c71ed398f7a217176673c07d03d96187ebc1f78fed6f59e1f11a2c559'
+            'style.css' = '8f7328b6d10d17a0f19472ff91e92f60e8cc4e62a20225bbe83272a9689d47c3'
+            'typhoon-data.js' = '412250f389422f0fd9bbf963e9d10e0eed3dea481e986c58b880f028caee1485'
+            'typhoon.js' = '8a4c11801480b094f37ca00801985cc41d2498158ec2d37fcf3831efd883e123'
           }
-          "=== compile (server csc)"
-          $cs = Join-Path $env:RUNNER_TEMP 'kmahub_relay.cs'
-          Get-Content -LiteralPath (Join-Path $target 'relay.ashx') -Encoding UTF8 | Select-Object -Skip 1 | Set-Content -LiteralPath $cs -Encoding UTF8
-          $csc = Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-          & $csc /nologo /target:library /out:(Join-Path $env:RUNNER_TEMP 'kmahub_relay.dll') /r:System.Web.dll $cs 2>&1 | Select-Object -First 15
-          "csc exit $LASTEXITCODE"
-          "=== event log (ASP.NET, last 2)"
-          try { Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-20) } -MaxEvents 200 -ErrorAction Stop | Where-Object { $_.ProviderName -like 'ASP.NET*' -and $_.Message -match 'kmahub|relay' } | Select-Object -First 2 | ForEach-Object { $m = $_.Message; if ($m.Length -gt 2500) { $m = $m.Substring(0, 2500) }; "--- $($_.TimeCreated) $($_.Id)"; $m } } catch { "event log: $($_.Exception.Message)" }
-          "=== files"; Get-ChildItem -LiteralPath $target -Recurse | ForEach-Object { $_.FullName.Substring($target.Length) + '  ' + $_.Length }
+          function Test-Tree($root, $label) {
+            foreach ($k in $expected.Keys) {
+              $p = Join-Path $root ($k -replace '/', '\')
+              if (-not (Test-Path -LiteralPath $p)) { throw "$label missing: $k" }
+              $h = (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant()
+              if ($h -ne $expected[$k]) { throw "$label hash mismatch: $k" }
+            }
+            $actual = Get-ChildItem -LiteralPath $root -Recurse -File | ForEach-Object { $_.FullName.Substring($root.Length + 1).Replace('\', '/') } | Where-Object { $_ -notlike 'App_Data/*' }
+            foreach ($f in $actual) { if (-not $expected.Contains($f)) { throw "$label unexpected file: $f" } }
+          }
+          Test-Tree $src 'source'
+          if (Test-Path -LiteralPath $target) {
+            $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+            $bk = Join-Path $backupRoot $stamp
+            New-Item -ItemType Directory -Force -Path $bk | Out-Null
+            robocopy $target $bk /E /XD App_Data /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
+            if ($LASTEXITCODE -ge 8) { throw 'backup failed' }
+            "BACKUP=$bk"
+          }
+          New-Item -ItemType Directory -Force -Path $target | Out-Null
+          robocopy $src $target /MIR /XD App_Data /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
+          if ($LASTEXITCODE -ge 8) { throw 'copy failed' }
+          Test-Tree $target 'installed'
+          # 인증키: GitHub secret 이 있으면 App_Data 의 kma.key 에 적는다(웹에서는 안 열리는 폴더). 값은 기록에 남기지 않는다.
+          $appData = Join-Path $target 'App_Data'
+          $cacheDir = Join-Path $appData 'cache'
+          New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
+          $keyFile = Join-Path $appData 'kma.key'
+          if ($env:KMAHUB_AUTH_KEY) {
+            [System.IO.File]::WriteAllText($keyFile, $env:KMAHUB_AUTH_KEY.Trim(), (New-Object System.Text.UTF8Encoding($false)))
+            "KEY: written (len $($env:KMAHUB_AUTH_KEY.Trim().Length))"
+          } elseif (Test-Path -LiteralPath $keyFile) { "KEY: kept" } else { "KEY: MISSING (run: node deploy.mjs secret)" }
+          # 중계가 응답을 저장할 수 있게 저장 폴더에만 쓰기 권한 (실패해도 메모리 저장으로 동작)
+          try { & icacls $cacheDir /grant 'IIS_IUSRS:(OI)(CI)M' /T /Q | Out-Null; "CACHE ACL: exit $LASTEXITCODE" } catch { "CACHE ACL: skipped ($($_.Exception.Message))" }
+          Get-ChildItem -LiteralPath $backupRoot -Directory | Sort-Object Name -Descending | Select-Object -Skip 15 | Remove-Item -Recurse -Force
+          "DEPLOYED files=$($expected.Count)"
           exit 0
-# 1796177998843
