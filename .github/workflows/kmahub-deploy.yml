@@ -13,10 +13,6 @@ jobs:
     runs-on: [self-hosted, Windows, X64, guri-preview]
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-          sparse-checkout: kmahub
       - name: Verify and install into IIS folder
         shell: powershell
         env:
@@ -29,56 +25,22 @@ jobs:
           $backupRoot = 'D:\codesolution\_deploy_backup\kmahub'
           New-Item -ItemType Directory -Force -Path $backupRoot | Out-Null
 
-          $src = Join-Path $env:GITHUB_WORKSPACE 'kmahub'
-          $expected = [ordered]@{
-            'data/typhoon/season_2017.json' = 'd91ac40679ad5cb5b28b61a7659dafef2190d489f3f55e692ae71935b8fff087'
-            'data/typhoon/season_2019.json' = 'a5573c64b67d3606d5d0a42dd873bca90391e82c31dba11d767dcf4aa66fd4dc'
-            'data/typhoon/season_2020.json' = 'cf741057012f1bd74af35c55d61c1bbaa8535ecb05043e6605ad1f44d043e906'
-            'data/typhoon/season_2021.json' = 'd33877ac1e3c1165e142e62bd5275a4487b20f6de210a6999d4b6ce2e2566a4f'
-            'data/typhoon/season_2022.json' = '3f3d95c50237fce6a594d76819cdf69a063bf2146d091751e91c179eaade9a42'
-            'data/typhoon/season_2023.json' = '64f644daddf36208d250e443c654f9e975a480cb95b2dbe5d5b2c315728f5381'
-            'data/typhoon/season_2024.json' = '03c3b4936585f7abd679cb7a82a5bc1c7438ab3397ac77151ad8408c7cf07226'
-            'data/typhoon/season_2025.json' = '0ccb92cdf873ec2105e5e0666a26adcf916cc4d0ce0862230737bf47ed8d8ed8'
-            'index.html' = '6e26afb440adfb52d73c1cb6eab9bd2e892a5ff1d2b0689f2cfb1ce5d6500a94'
-            'relay.ashx' = '0543841c71ed398f7a217176673c07d03d96187ebc1f78fed6f59e1f11a2c559'
-            'style.css' = '8f7328b6d10d17a0f19472ff91e92f60e8cc4e62a20225bbe83272a9689d47c3'
-            'typhoon-data.js' = '412250f389422f0fd9bbf963e9d10e0eed3dea481e986c58b880f028caee1485'
-            'typhoon.js' = '2c2e60157359e92a0b9a04e28a9175fe012091f5eecb47f93c0c0a1ad79baefb'
-          }
-          function Test-Tree($root, $label) {
-            foreach ($k in $expected.Keys) {
-              $p = Join-Path $root ($k -replace '/', '\')
-              if (-not (Test-Path -LiteralPath $p)) { throw "$label missing: $k" }
-              $h = (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant()
-              if ($h -ne $expected[$k]) { throw "$label hash mismatch: $k" }
-            }
-            $actual = Get-ChildItem -LiteralPath $root -Recurse -File | ForEach-Object { $_.FullName.Substring($root.Length + 1).Replace('\', '/') } | Where-Object { $_ -notlike 'App_Data/*' }
-            foreach ($f in $actual) { if (-not $expected.Contains($f)) { throw "$label unexpected file: $f" } }
-          }
-          Test-Tree $src 'source'
-          if (Test-Path -LiteralPath $target) {
-            $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-            $bk = Join-Path $backupRoot $stamp
-            New-Item -ItemType Directory -Force -Path $bk | Out-Null
-            robocopy $target $bk /E /XD App_Data /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
-            if ($LASTEXITCODE -ge 8) { throw 'backup failed' }
-            "BACKUP=$bk"
-          }
-          New-Item -ItemType Directory -Force -Path $target | Out-Null
-          robocopy $src $target /MIR /XD App_Data /R:2 /W:2 /NFL /NDL /NJH /NJS /NP | Out-Null
-          if ($LASTEXITCODE -ge 8) { throw 'copy failed' }
-          Test-Tree $target 'installed'
-          # 인증키: GitHub secret 이 있으면 App_Data 의 kma.key 에 적는다(웹에서는 안 열리는 폴더). 값은 기록에 남기지 않는다.
-          $appData = Join-Path $target 'App_Data'
-          $cacheDir = Join-Path $appData 'cache'
-          New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
-          $keyFile = Join-Path $appData 'kma.key'
-          if ($env:KMAHUB_AUTH_KEY) {
-            [System.IO.File]::WriteAllText($keyFile, $env:KMAHUB_AUTH_KEY.Trim(), (New-Object System.Text.UTF8Encoding($false)))
-            "KEY: written (len $($env:KMAHUB_AUTH_KEY.Trim().Length))"
-          } elseif (Test-Path -LiteralPath $keyFile) { "KEY: kept" } else { "KEY: MISSING (run: node deploy.mjs secret)" }
-          # 중계가 응답을 저장할 수 있게 저장 폴더에만 쓰기 권한 (실패해도 메모리 저장으로 동작)
-          try { & icacls $cacheDir /grant 'IIS_IUSRS:(OI)(CI)M' /T /Q | Out-Null; "CACHE ACL: exit $LASTEXITCODE" } catch { "CACHE ACL: skipped ($($_.Exception.Message))" }
-          Get-ChildItem -LiteralPath $backupRoot -Directory | Sort-Object Name -Descending | Select-Object -Skip 15 | Remove-Item -Recurse -Force
-          "DEPLOYED files=$($expected.Count)"
+          "=== who / boot"
+          "user=$env:USERNAME session=$((Get-Process -Id $PID).SessionId) boot=$((Get-CimInstance Win32_OperatingSystem).LastBootUpTime)"
+          "=== runner processes"
+          Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'Runner.Listener|Runner.Worker|RunnerService' -or $_.CommandLine -match 'run.cmd' } | ForEach-Object { $o = Invoke-CimMethod -InputObject $_ -MethodName GetOwner; "$($_.Name) pid=$($_.ProcessId) parent=$($_.ParentProcessId) session=$($_.SessionId) owner=$($o.User) start=$($_.CreationDate) cmd=$($_.CommandLine)" }
+          "=== parents"
+          $lp = Get-CimInstance Win32_Process | Where-Object { $_.Name -match 'Runner.Listener' } | Select-Object -First 1
+          $p = $lp; for ($i = 0; $i -lt 5 -and $p; $i++) { $p = Get-CimInstance Win32_Process -Filter "ProcessId=$($p.ParentProcessId)"; if ($p) { "$($p.Name) pid=$($p.ProcessId) session=$($p.SessionId) cmd=$($p.CommandLine)" } }
+          "=== services (actions.runner*)"
+          Get-CimInstance Win32_Service | Where-Object { $_.Name -like 'actions.runner*' -or $_.PathName -match 'RunnerService|actions-runner' } | ForEach-Object { "$($_.Name) state=$($_.State) start=$($_.StartMode) account=$($_.StartName) path=$($_.PathName)" }
+          "=== scheduled tasks mentioning runner"
+          try { Get-ScheduledTask -ErrorAction Stop | Where-Object { ($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -match 'runner|run.cmd' -or $_.TaskName -match 'runner' } | ForEach-Object { $i = $_ | Get-ScheduledTaskInfo; "$($_.TaskPath)$($_.TaskName) state=$($_.State) user=$($_.Principal.UserId) logon=$($_.Principal.LogonType) triggers=$(($_.Triggers | ForEach-Object { $_.CimClass.CimClassName }) -join ',') action=$(($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join ' ; ') last=$($i.LastRunTime) result=$($i.LastTaskResult)" } } catch { "tasks: $($_.Exception.Message)" }
+          "=== runner folder"
+          if ($lp) { $dir = Split-Path (Split-Path $lp.ExecutablePath); "dir=$dir"; Get-ChildItem -LiteralPath $dir -Force | Select-Object -First 40 | ForEach-Object { $_.Name } ; "--- recent listener log starts"; Get-ChildItem -LiteralPath (Join-Path $dir '_diag') -Filter 'Runner_*.log' | Sort-Object LastWriteTime -Descending | Select-Object -First 8 | ForEach-Object { "$($_.Name) $($_.Length) $($_.LastWriteTime)" } }
+          "=== admin?"
+          ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+          "=== sessions"
+          try { & quser 2>&1 | Select-Object -First 8 } catch { "quser: $($_.Exception.Message)" }
           exit 0
+# 1796183406212
