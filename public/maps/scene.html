@@ -181,6 +181,9 @@ const SCENE={
   itemId:'b5e573a06e7f4195bb2f092aad19b253',
   viewerUrl:'https://www.guri.go.kr/gmap/home/webscene/viewer.html?webscene=b5e573a06e7f4195bb2f092aad19b253',
   city:{center:[127.1396,37.5943],tilt:62,heading:20,scale:60000},   /* 웹씬에 시작 화면이 없을 때 */
+  /* 첫 화면·'처음 화면' 카메라를 사이트에 고정 — 웹씬을 편집하다 확대된 채 저장해도 흔들리지 않게(2026-12-02).
+   * 값은 11-18 스냅샷의 초기 시점(구리시 전체가 들어오는 북향 비스듬한 시점). 웹씬 시점을 따르게 하려면 null 로 */
+  homeCamera:{position:{x:14154329.29,y:4510406.99,z:6762.59,spatialReference:{wkid:102100}},heading:350.6,tilt:52.1},
   /* 웹씬에 슬라이드가 없을 때 '장소 바로가기'로 쓸 구리 명소 레이어 */
   spotsUrl:'https://www.guri.go.kr/gmapsvr/rest/services/Hosted/autumn_foliage/FeatureServer/0',
   spotsMax:12,
@@ -244,6 +247,7 @@ require(["esri/config","esri/WebScene","esri/views/SceneView","esri/core/reactiv
     try{
       await scene.load(); await view.when();
       clearTimeout(failTimer);
+      if(SCENE.homeCamera){ try{ await view.goTo(SCENE.homeCamera,{animate:false}); }catch(e){ console.warn('[3D] 고정 시작 화면 적용 실패',String((e&&e.message)||e)); } }   /* 웹씬 저장 시점과 무관하게 구리시 전체 */
       beautify();
       prepBuildings();
       addOverlays(FeatureLayer);
@@ -1007,7 +1011,8 @@ function hasInitialView(){ try{ return !!(scene&&scene.initialViewProperties&&sc
 function goHome(){
   if(!view) return; stopTour(); hideCard(); flightSeq++;
   document.querySelectorAll('.slide').forEach(b=>b.classList.remove('is-on'));
-  if(hasInitialView()) view.goTo(scene.initialViewProperties.viewpoint,{duration:1200}).catch(()=>{});
+  if(SCENE.homeCamera) view.goTo(SCENE.homeCamera,{duration:1200}).catch(()=>{});
+  else if(hasInitialView()) view.goTo(scene.initialViewProperties.viewpoint,{duration:1200}).catch(()=>{});
   else view.goTo({center:SCENE.city.center,scale:SCENE.city.scale,tilt:SCENE.city.tilt,heading:SCENE.city.heading},{duration:1200}).catch(()=>{});
 }
 function zoomBy(n){ if(view) view.goTo({zoom:view.zoom+n},{duration:300}).catch(()=>{}); }
