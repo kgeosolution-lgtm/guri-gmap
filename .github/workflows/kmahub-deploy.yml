@@ -34,6 +34,14 @@ jobs:
             if ($t.Length -gt 3000) { $t = $t.Substring(0, 3000) }
             $t
           }
+          "=== compile (server csc)"
+          $cs = Join-Path $env:RUNNER_TEMP 'kmahub_relay.cs'
+          Get-Content -LiteralPath (Join-Path $target 'relay.ashx') -Encoding UTF8 | Select-Object -Skip 1 | Set-Content -LiteralPath $cs -Encoding UTF8
+          $csc = Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $csc /nologo /target:library /out:(Join-Path $env:RUNNER_TEMP 'kmahub_relay.dll') /r:System.Web.dll $cs 2>&1 | Select-Object -First 15
+          "csc exit $LASTEXITCODE"
+          "=== event log (ASP.NET, last 2)"
+          try { Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = (Get-Date).AddMinutes(-20) } -MaxEvents 200 -ErrorAction Stop | Where-Object { $_.ProviderName -like 'ASP.NET*' -and $_.Message -match 'kmahub|relay' } | Select-Object -First 2 | ForEach-Object { $m = $_.Message; if ($m.Length -gt 2500) { $m = $m.Substring(0, 2500) }; "--- $($_.TimeCreated) $($_.Id)"; $m } } catch { "event log: $($_.Exception.Message)" }
           "=== files"; Get-ChildItem -LiteralPath $target -Recurse | ForEach-Object { $_.FullName.Substring($target.Length) + '  ' + $_.Length }
           exit 0
-# 1796177951288
+# 1796177998843
