@@ -134,3 +134,44 @@ var html = '';`,
   }
   return log;
 }
+
+/* 공간 필터(polygonFilter)의 폴리곤은 웹씬 JSON 안이 아니라 포털 항목 리소스 파일('./resources/geometries/….json')로 저장된다.
+   스냅샷으로 쓰려면 그 파일을 받아 JSON 안에 넣어야 한다(안 넣으면 필터가 빈 채로 적용돼 아무것도 안 가려짐).
+   loadResource(relPath) → 리소스 JSON(배열 | {geometries:[…]} | 폴리곤 하나). 모든 레이어(그룹 안 포함)를 훑는다. */
+export async function inlinePolygonFilters(j, loadResource) {
+  const log = [];
+  const walk = async (layers) => {
+    for (const l of layers || []) {
+      if (l.layers) await walk(l.layers);
+      const pf = l.polygonFilter;
+      if (!pf || typeof pf.geometries !== 'string') continue;
+      const rel = pf.geometries;
+      try {
+        const res = await loadResource(rel);
+        let geoms = Array.isArray(res)
+          ? res
+          : res && Array.isArray(res.geometries)
+            ? res.geometries
+            : res && res.rings
+              ? [res]
+              : res && typeof res === 'object'
+                ? Object.values(res).find(
+                    (v) => Array.isArray(v) && v.length && v[0] && v[0].rings,
+                  ) || null
+                : null;
+        if (!geoms || !geoms.length) throw new Error('폴리곤이 없음');
+        pf.geometries = geoms;
+        log.push(
+          `${l.title}: 공간 필터 폴리곤 ${geoms.length}개 내장(${pf.spatialRelationship || 'disjoint'})`,
+        );
+      } catch (e) {
+        log.push(
+          `${l.title}: 공간 필터 리소스를 못 받음(${rel}) — ${String((e && e.message) || e)} → 필터 제거`,
+        );
+        delete l.polygonFilter;
+      }
+    }
+  };
+  await walk(j.operationalLayers);
+  return log;
+}
