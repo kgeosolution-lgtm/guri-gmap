@@ -143,7 +143,8 @@ export async function inlinePolygonFilters(j, loadResource) {
   const walk = async (layers) => {
     for (const l of layers || []) {
       if (l.layers) await walk(l.layers);
-      const pf = l.polygonFilter;
+      /* 웹씬 편집기(Scene Viewer)는 layerDefinition.polygonFilter 에, 일부 버전은 레이어 바로 아래에 둔다 — 둘 다 본다 */
+      const pf = (l.layerDefinition && l.layerDefinition.polygonFilter) || l.polygonFilter;
       if (!pf || typeof pf.geometries !== 'string') continue;
       const rel = pf.geometries;
       try {
@@ -169,6 +170,7 @@ export async function inlinePolygonFilters(j, loadResource) {
           `${l.title}: 공간 필터 리소스를 못 받음(${rel}) — ${String((e && e.message) || e)} → 필터 제거`,
         );
         delete l.polygonFilter;
+        if (l.layerDefinition) delete l.layerDefinition.polygonFilter;
       }
     }
   };
