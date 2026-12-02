@@ -1170,3 +1170,9 @@ npm run build, npx prettier --check src public/styles/site-shell.css, git diff -
 - 조치: `scene-sanitize.mjs` `inlinePolygonFilters(j, loadResource)` — 모든 레이어(그룹 안 포함)의 `polygonFilter` 리소스를 받아 배열로 바꿔 넣는다(배열 / `{geometries:[…]}` / 폴리곤 하나 / 객체 안 첫 폴리곤 배열 모두 처리, 못 받으면 그 레이어의 필터를 지우고 로그). `fetch-scene.mjs` 가 `…/items/<id>/resources/geometries/<id>.json` 에서 받아 적용하고 `[scene snapshot] 필터: …` 로 출력.
 - 반영: `npm run fetch:scene`(또는 `build:guri`) 로 스냅샷을 다시 받아야 한다. 미리보기도 맞추려면 받은 `public/maps/data/scene.json` 커밋.
 - 검증: 가짜 리소스로 단위 테스트(배열·객체·404 → 제거), `node --check`, prettier, `git diff --check`. 실제 리소스는 개발 환경에서 못 받음(구리 포털 차단). 브랜치 `work/kangmina-3d-inline-filter`.
+
+## 2026-12-02 3D 첫 화면 카메라를 사이트에 고정 (담당: 강민아)
+
+- 증상: 3D입체지도 첫 화면이 확대된 채 열림. 원인: 공간 필터를 걸면서 확대한 상태로 웹씬을 저장해 웹씬의 초기 시점이 바뀌었고(스냅샷 dcbb4d7: z 6762→4926, tilt 52→26), 사이트가 그 시점을 그대로 씀.
+- 조치(`scene.html`): `SCENE.homeCamera`(11-18 스냅샷의 구리시 전체 시점, 3857 좌표·heading·tilt)를 두고, 시작 때와 '처음 화면' 단추가 이 카메라를 쓴다(웹씬 시점은 `homeCamera` 가 null 일 때만). 이후 웹씬을 어떻게 저장해도 첫 화면은 그대로.
+- 검증: scene `node --check`, `npm run build:deploy`, `git diff --check`. 실제 화면은 미리보기에서 확인. 브랜치 `work/kangmina-3d-home-camera`.
