@@ -289,6 +289,8 @@ PC 에서도 1·2·6·7·8·9·10 을 한 번 더. 브라우저 콘솔(F12)에 `
 
 ## 10. 관련 문서
 
+- `docs/GURI_SERVER_UPDATE.md` — **구리시 담당자용** 서버 반영 안내(포털에서 zip 받기 → 새 폴더 → IIS 실제 경로 → 확인 → 되돌리기)
+
 - `docs/TEAM_HANDOFF.md` — 작업 이력
 - `docs/DEPLOY_IIS.md` — kgeodata.com 미리보기 자동 배포(실행기)
 - `deploy.guri.json` — 구리 운영 빌드 설정 / `deploy.config.json` — 미리보기 설정
