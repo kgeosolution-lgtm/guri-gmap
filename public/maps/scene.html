@@ -625,7 +625,7 @@ async function addOutsideMask(){
   /* 웹씬에 이미 시 밖 건물(예: '구리외건물')이 들어 있으면 그것을 쓴다 — 색은 시 밖 색, 시 안 제외(disjoint) 필터를 웹씬 설정에 더해 한 번 더 */
   if(outsideSceneLayers.length){
     outsideLayer=outsideSceneLayers[0];
-    outsideSceneLayers.forEach(l=>{ try{ l.filter={geometries:[cityOutline],spatialRelationship:'disjoint'}; }catch(e){ console.warn('[3D] 웹씬 시 밖 건물 필터 실패',l.title,String((e&&e.message)||e)); } });
+    outsideSceneLayers.forEach(l=>{ try{ mergeSceneFilter(l,cityOutline,'disjoint',cityOutline); }catch(e){ console.warn('[3D] 웹씬 시 밖 건물 필터 실패',l.title,String((e&&e.message)||e)); } });
     console.log('[3D] 시 밖 건물: 웹씬의',outsideSceneLayers.map(l=>l.title).join(', '),'사용(코드 추가 안 함) — 시 안 제외 필터 적용');
     return;
   }
@@ -655,10 +655,34 @@ function applyBuildingStyle(layer,baseColor){
   const color=baseColor||SCENE.insideBuildingColor||[255,255,255];
   try{ layer.renderer={type:'simple',symbol:meshSym(color,'replace')}; }catch(e){ console.warn('[3D] 건물 심볼 적용 실패',layer.title,String((e&&e.message)||e)); }
 }
+/* 웹씬에 걸어 둔 공간 필터(예: 개발 예정지 '제외' 폴리곤)를 지우지 않고 우리 필터와 합친다(2026-12-02 담당자 요청).
+ * SceneFilter 는 관계(disjoint/contains) 하나에 폴리곤 여러 개라서:
+ *  - 웹씬 필터가 없으면: 우리 것만
+ *  - 관계가 같으면: 폴리곤을 더한다(disjoint: 어느 하나와 겹치면 숨김 / contains: 어느 하나에 들어가면 표시)
+ *  - 웹씬이 disjoint(제외)인데 우리가 contains(시 안)면: 시 밖 영역 폴리곤을 '제외' 목록에 더해 같은 효과를 낸다
+ *  - 웹씬이 contains 인데 우리가 disjoint 면: 웹씬 것을 그대로 둔다 */
+let outsideCityPoly=null;
+function outsideCityPolygon(outline){
+  if(outsideCityPoly) return outsideCityPoly;
+  const ext=outline.extent.clone().expand(4);
+  const box=ESRI.Polygon.fromExtent(ext);
+  outsideCityPoly=ESRI.geometryEngine.difference(box,outline)||box;
+  return outsideCityPoly;
+}
+function mergeSceneFilter(layer,ourGeom,ourRel,outline){
+  const f=layer.filter; let geoms=[]; let rel=null;
+  try{ if(f&&f.geometries){ geoms=f.geometries.toArray? f.geometries.toArray() : Array.from(f.geometries); rel=f.spatialRelationship||'disjoint'; } }catch(e){}
+  let next;
+  if(!geoms.length) next={geometries:[ourGeom],spatialRelationship:ourRel};
+  else if(rel===ourRel) next={geometries:geoms.concat([ourGeom]),spatialRelationship:rel};
+  else if(rel==='disjoint'&&ourRel==='contains') next={geometries:geoms.concat([outsideCityPolygon(outline)]),spatialRelationship:'disjoint'};
+  else next=null;   /* 웹씬 contains + 우리 disjoint: 웹씬 것 유지 */
+  if(next) layer.filter=next;
+  console.log('[3D] 필터',layer.title,'| 웹씬 필터',geoms.length? rel+' '+geoms.length+'개' : '없음','| 적용',next? next.spatialRelationship+' '+next.geometries.length+'개' : '웹씬 것 유지');
+}
 /* 웹씬 건물(LOD1·LOD2)은 구리시 안에서만 — 시 밖은 Esri 3D 건물(회색)이 맡는다. 경계에 걸친 건물은 양쪽 필터에서 모두 빠질 수 있음 */
 function clipBuildingsToCity(outline){
-  bldgLayers.forEach(l=>{ try{ l.filter={geometries:[outline],spatialRelationship:'contains'}; }catch(e){ console.warn('[3D] 건물 시 안 필터 실패',l.title,String((e&&e.message)||e)); } });
-  console.log('[3D] 웹씬 건물을 시 안으로 제한',bldgLayers.length,'개 | 경계 고리',(outline.rings||[]).length,'| 좌표계',outline.spatialReference&&outline.spatialReference.wkid);
+  bldgLayers.forEach(l=>{ try{ mergeSceneFilter(l,outline,'contains',outline); }catch(e){ console.warn('[3D] 건물 시 안 필터 실패',l.title,String((e&&e.message)||e)); } });
 }
 let outsideSceneLayers=[];   /* 웹씬에 든 '시 밖 건물'(예: 구리외건물 — LOD1·LOD2 가 아닌 3D 건물 레이어 전부) */
 function prepBuildings(){
