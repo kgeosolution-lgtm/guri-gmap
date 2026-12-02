@@ -690,31 +690,26 @@ const GROUPS={
  }},
  '시즌·겨울':{ icon:'겨울', accent:'#35679A', themes:{   /* 2026-11 오픈 시즌. 한파쉼터·제설함·결빙취약구간(선+시종점) + 둘레길·등산로 4종(가을과 같은 정의) */
    '한파쉼터':{listTime:true,c:'#2F6FE4',sym:'winter_shelter',type:'list',src:{url:U('guri_shelter')},
-     /* 2026-12-02: 구리통합쉼터(guri_shelter, 무더위+한파 한 레이어)로 교체 — 한파(겨울) 행만 남긴다(rowFilter).
-        항목 이름은 공공데이터 표준(한파쉼터 표준데이터)과 단순 이름을 모두 받는다 */
-     rowFilter:(r,pv)=>shelterSeason(r)!=='summer',
-     fields:{name:['쉼터명','쉼터명칭','시설명','시설명칭','명칭','장소','기관명','건물명','이름'],
-             addr:['소재지도로명주소','도로명주소','소재지지번주소','지번주소','주소','소재지'],
-             tel:['관리기관전화번호','관리기관연락처','전화번호','연락처','대표전화','전화']},
-     guide:'추울 땐 잠시 들어와 몸을 녹이세요<br>누구나 이용할 수 있어요',
-     listSub:(r,pv)=>{ const k=pv(r,['시설유형구분','시설구분','시설유형','쉼터유형','구분','유형']); return valOK(k)? String(k) : null; },
-     chips:[{from:['수용가능인원','수용인원','이용가능인원'],pre:'👥 ',post:'명'}],
-     pop:[['🏠','시설구분',['시설유형구분','시설구분','시설유형','쉼터유형','구분','유형']],
-          ['📅','운영기간',(r,pv)=>{ const a=pv(r,['한파운영기간','운영기간','기간']); if(valOK(a)) return String(a);
-            const s=pv(r,['운영시작일','운영시작일자','한파운영시작일']), e=pv(r,['운영종료일','운영종료일자','한파운영종료일']);
-            return valOK(s)&&valOK(e)? ymd(s)+' ~ '+ymd(e) : null; }],
-          ['⏰','평일',(r,pv)=>hhmmRange(pv(r,['평일운영시간','운영시간','이용시간']),pv(r,['평일운영시작시각','평일운영시작시간','운영시작시각']),pv(r,['평일운영종료시각','평일운영종료시간','운영종료시각']))],
-          ['🗓️','토요일',(r,pv)=>hhmmRange(pv(r,['토요일운영시간','주말운영시간']),pv(r,['토요일운영시작시각','토요일운영시작시간']),pv(r,['토요일운영종료시각','토요일운영종료시간']))],
-          ['🗓️','일·공휴일',(r,pv)=>hhmmRange(pv(r,['공휴일운영시간','일요일운영시간','휴일운영시간']),pv(r,['공휴일운영시작시각','공휴일운영시작시간','일요일운영시작시각']),pv(r,['공휴일운영종료시각','공휴일운영종료시간','일요일운영종료시각']))],
-          ['🌙','야간·주말',(r,pv)=>{ const a=pv(r,['야간개방여부','야간운영','야간개방','야간운영여부']), b=pv(r,['주말개방여부','주말운영','주말개방','휴일운영','주말운영여부','공휴일개방여부']);
-            const out=[yesish(a)?'야간 운영':null,yesish(b)?'주말·휴일 운영':null].filter(Boolean); return out.length? out.join(' · ') : null; }],
-          ['👥','수용인원',(r,pv)=>{ const n=pv(r,['수용가능인원','수용인원','이용가능인원']); return valOK(n)? String(n).replace(/명$/,'')+'명' : null; }],
-          ['🔥','난방기',(r,pv)=>{ const n=pv(r,['난방기보유대수','난방기보유수','난방기대수','난방기']); return valOK(n)&&String(n)!=='0'? (/^\d+$/.test(String(n))? n+'대' : String(n)) : null; }],
-          ['🏢','관리기관',['관리기관명','관리기관','운영기관','관리부서']],
-          ['ℹ️','이용안내',['운영정보','이용대상','이용안내','비고','특이사항']]],
-     hidePat:/야간|주말|휴일|토요일|공휴일|평일|수용|시설유형|시설구분|난방|냉방|관리기관|운영시작|운영종료|운영기간|한파|무더위|쉼터구분|데이터기준|위도|경도|제공기관|순번|id$/i,
+     /* 2026-12-02: 구리통합쉼터(guri_shelter) — 무더위·한파가 한 레이어(한 지점당 포인트 1개, '무더위운영'/'한파운영' = Y/N).
+        한파운영=Y 이고 운영·표출인 행만. 항목 이름은 담당자 엑셀(2026-11-30 정리본) 기준이며 괄호·단위는 ArcGIS 에서 바뀔 수 있어 sv() 가 기호를 무시하고 찾는다 */
+     rowFilter:(r)=>{ const w=sv(r,'한파운영'); if(valOK(w)&&!/^(y|예|운영|o|1|true)$/i.test(String(w).trim())) return false;
+                      if(/미운영|중단/.test(String(sv(r,'운영여부')||''))) return false;
+                      if(/미표출|비표출/.test(String(sv(r,'표출여부')||''))) return false; return true; },
+     fields:{name:['쉼터명','시설명','명칭'],addr:['위치','소재지도로명주소','도로명주소','주소'],tel:['관리_한파_1_연락처','관리_한파_2_연락처','관리기관전화번호','전화번호','연락처']},
+     guide:'추울 땐 잠시 들어와 몸을 녹이세요<br>이용 대상과 운영시간을 먼저 확인하세요',
+     listSub:(r)=>{ const who=shelterWho(r), kind=sv(r,'세부구분')||sv(r,'시설구분'); return [who,valOK(kind)?String(kind):null].filter(Boolean).join(' · ')||null; },
+     chips:[{from:['이용가능인원(명)','이용가능인원_명_','이용가능인원','수용인원'],pre:'👥 ',post:'명'}],
+     pop:[['🙋','이용대상',(r)=>shelterWho(r,true)],
+          ['🏠','시설',(r)=>{ const a=sv(r,'시설구분'), b=sv(r,'세부구분'); return [a,b].filter(valOK).map(String).join(' · ')||null; }],
+          ['⏰','운영시간',(r)=>shelterHours(r,'한파')],
+          ['🔥','난방기기',(r)=>shelterGear(r,'한파')],
+          ['👥','이용가능인원',(r)=>{ const n=sv(r,'이용가능인원(명)')||sv(r,'이용가능인원'); return valOK(n)? String(n).replace(/명$/,'')+'명' : null; }],
+          ['♿','장애인 편의시설',(r)=>{ const v=sv(r,'장애인이용편의시설'); return valOK(v)&&!/미설치|없음|x/i.test(String(v))? String(v) : null; }],
+          ['🏢','관리·문의',(r)=>{ const d=sv(r,'관리_한파_1_부서명'), t=sv(r,'관리_한파_1_연락처'); return [d,t].filter(valOK).map(String).join(' · ')||null; }],
+          ['ℹ️','안내',(r)=>{ const v=sv(r,'비고_한파'); return valOK(v)? String(v).replace(/\n+/g,' / ') : null; }]],
+     hidePat:/무더위|한파|점검|성명|부서명|연락처|위도|경도|좌표|관리년도|협약|표출|운영여부|^번호$|시도|시군구|쉼터구분|최종수정|보유현황|냉방|난방|운영시간|시설면적|장애인|이용구분|세부구분|시설구분|이용가능|비고|행정동|objectid|globalid|shape/i,
      foot:'운영시간은 등록 정보 기준이라 실제와 다를 수 있어요. 한파특보 때는 운영이 늘어날 수 있어요',
-     info:'한파를 피해 잠시 쉬어갈 수 있는 난방 쉼터입니다.'},
+     info:'한파를 피해 잠시 쉬어갈 수 있는 난방 쉼터입니다. 경로당처럼 회원만 이용하는 곳도 있으니 이용 대상을 확인하세요.'},
    '제설함':{routeBy:'addr',c:'#E8940F',sym:'winter_saltbox',type:'list',src:{url:U('winter_saltbox_new')},
      fields:{name:['제설함명','제설함명칭','설치장소','설치위치','설치장소명','위치','장소','명칭','시설명']},
      nameFn:(r,pv)=>{ const v=pv(r,['제설함명','제설함명칭','설치장소','설치위치','설치장소명','위치','장소','명칭','시설명']);
@@ -1613,36 +1608,51 @@ function keysOf(r){
   return m;
 }
 /* ── 통합쉼터(guri_shelter) 도우미 ── */
-/* 행이 어느 계절 쉼터인지: 'winter' | 'summer' | 'both' | null(계절 항목 없음) — 구분값·여부 항목·항목 이름을 모두 본다 */
-function shelterSeason(r){
-  if(!r) return null;
-  const kv=Object.entries(r).filter(([k])=>!/^__/.test(k));
-  const txt=v=>String(v==null?'':v).trim();
-  let w=false,s=false,seen=false;
-  for(const [k,v] of kv){
-    const key=k.toLowerCase(); const val=txt(v);
-    if(/한파|겨울|winter|난방/.test(key)){ seen=true; if(yesish(val)||/한파|겨울|winter/i.test(val)) w=true; continue; }
-    if(/무더위|폭염|여름|summer|냉방/.test(key)){ seen=true; if(yesish(val)||/무더위|폭염|여름|summer/i.test(val)) s=true; continue; }
-    if(/구분|유형|종류|시즌|season|type|시기/.test(key)&&val){
-      if(/한파|겨울|winter/i.test(val)){ seen=true; w=true; }
-      if(/무더위|폭염|여름|summer/i.test(val)){ seen=true; s=true; }
-      if(/겸용|통합|연중|공통|both|all/i.test(val)){ seen=true; w=true; s=true; }
-    }
-  }
-  if(!seen) return null;
-  return w&&s? 'both' : w? 'winter' : s? 'summer' : null;
+/* 기호·공백·단위를 뺀 이름으로 항목을 찾는다: '운영시간(한파)_기본운영_운영일' 과 ArcGIS 가 바꾼 '운영시간_한파__기본운영_운영일' 을 같은 것으로 */
+const _svNorm=s=>String(s).toLowerCase().replace(/[^0-9a-z가-힣]/g,'');
+function sv(r,label){
+  if(!r) return null; const want=_svNorm(label);
+  for(const k in r){ if(/^__/.test(k)) continue; if(_svNorm(k)===want){ const v=r[k]; return (v===null||v===undefined||String(v).trim()==='')? null : v; } }
+  return null;
+}
+/* '월,화,수,목,금' → '월~금', '토,일' → '토·일' */
+function shelterDays(v){
+  const ORDER='월화수목금토일'; const d=String(v||'').split(/[,·\s/]+/).map(x=>x.trim()).filter(x=>ORDER.includes(x));
+  if(!d.length) return '';
+  const idx=d.map(x=>ORDER.indexOf(x)).sort((a,b)=>a-b);
+  const consecutive=idx.every((n,i)=>i===0||n===idx[i-1]+1);
+  if(idx.length===7) return '매일';
+  return consecutive&&idx.length>2? ORDER[idx[0]]+'~'+ORDER[idx[idx.length-1]] : idx.map(n=>ORDER[n]).join('·');
+}
+/* 운영시간 한 줄: 기본운영(요일 시작~종료) + 연장운영 + 추가운영(주말) — 없으면 '한파운영시간' 요약값 */
+function shelterHours(r,season){
+  const p='운영시간('+season+')_';
+  const line=(kind,label)=>{ const on=sv(r,p+kind+'_운영여부'); if(kind!=='기본운영'&&!(valOK(on)&&/운영/.test(String(on))&&!/미운영/.test(String(on)))) return null;
+    const d=shelterDays(sv(r,p+kind+'_운영일')), a=hhmm(sv(r,p+kind+'_시작시간')), b=hhmm(sv(r,p+kind+'_종료시간'));
+    if(!a&&!b) return null; return (label?label+' ':'')+[d,a&&b? a+'~'+b : (a||b)].filter(Boolean).join(' '); };
+  const parts=[line('기본운영',''),line('연장운영','연장'),line('추가운영','')].filter(Boolean);
+  if(parts.length) return parts.join(' · ');
+  const sum=sv(r,season+'운영시간'); return valOK(sum)? String(sum) : null;
+}
+/* 난방(냉방)기기: 정리 열이 있으면 그대로, 없으면 보유현황 대수에서 '히터 2 · 난로 1' 로 */
+function shelterGear(r,season){
+  const txt=sv(r,season==='한파'?'난방기기':'냉방기기'); if(valOK(txt)) return String(txt).replace(/,\s*/g,' · ');
+  const names=season==='한파'? ['열풍기','히터','난로','라디에이터'] : ['선풍기','에어컨'];
+  const out=[]; names.forEach(n=>{ const v=sv(r,'보유현황_'+(season==='한파'?'난방기기(한파)':'냉방기기(무더위)')+'_'+n+'(대)'); const c=parseInt(v,10); if(c>0) out.push(n+' '+c+'대'); });
+  return out.length? out.join(' · ') : null;
+}
+/* 이용 대상: '누구나' / '특정인(회원이용시설)' */
+function shelterWho(r,long){
+  const who=sv(r,'이용구분'); if(!valOK(who)) return null;
+  const w=String(who).trim();
+  if(/누구나|전체|모두/.test(w)) return long? '누구나 이용할 수 있어요' : '누구나 이용';
+  const kind=sv(r,'세부구분'); const k=valOK(kind)? String(kind) : '';
+  if(/회원/.test(k)) return long? '회원 등 특정인만 이용(회원이용시설)' : '회원만 이용';
+  return long? w+' 이용('+(k||'이용 대상 제한')+')' : '이용 대상 제한';
 }
 function yesish(v){ return valOK(v)&&/^(y|yes|o|true|1|예|운영|개방|가능|있음|해당)$/i.test(String(v).trim()); }
 function ymd(v){ const s=String(v).trim(); const m=s.match(/^(\d{4})[-./]?(\d{2})[-./]?(\d{2})/); return m? `${m[1]}.${+m[2]}.${+m[3]}` : s; }
 function hhmm(v){ const s=String(v==null?'':v).trim(); if(!s) return ''; const m=s.match(/^(\d{1,2}):?(\d{2})(?::\d{2})?$/); return m? `${m[1].padStart(2,'0')}:${m[2]}` : s; }
-/* 운영시간 한 줄: '09:00~18:00' 같은 범위 값이 있으면 그대로, 아니면 시작·종료 시각을 합친다. 둘 다 없으면 null */
-function hhmmRange(range,start,end){
-  if(valOK(range)) return String(range).trim();
-  const a=hhmm(start), b=hhmm(end);
-  if(a&&b) return a+' ~ '+b;
-  if(a||b) return a||b;
-  return null;
-}
 function valOK(v){
   if(v===null||v===undefined) return false;
   const s=String(v).trim();
