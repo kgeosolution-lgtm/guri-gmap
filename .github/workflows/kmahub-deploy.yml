@@ -32,11 +32,11 @@ jobs:
           $src = Join-Path $env:GITHUB_WORKSPACE 'kmahub'
           $expected = [ordered]@{
             'data/typhoon/season_2022.json' = '3f3d95c50237fce6a594d76819cdf69a063bf2146d091751e91c179eaade9a42'
-            'index.html' = '2de22974fbfc5f0cef003c98af16ade9c6f983669ce306a4c6cae3e6fbab3489'
+            'index.html' = '6e26afb440adfb52d73c1cb6eab9bd2e892a5ff1d2b0689f2cfb1ce5d6500a94'
             'relay.ashx' = '0543841c71ed398f7a217176673c07d03d96187ebc1f78fed6f59e1f11a2c559'
             'style.css' = '8f7328b6d10d17a0f19472ff91e92f60e8cc4e62a20225bbe83272a9689d47c3'
             'typhoon-data.js' = '412250f389422f0fd9bbf963e9d10e0eed3dea481e986c58b880f028caee1485'
-            'typhoon.js' = '8a4c11801480b094f37ca00801985cc41d2498158ec2d37fcf3831efd883e123'
+            'typhoon.js' = '2c2e60157359e92a0b9a04e28a9175fe012091f5eecb47f93c0c0a1ad79baefb'
           }
           function Test-Tree($root, $label) {
             foreach ($k in $expected.Keys) {

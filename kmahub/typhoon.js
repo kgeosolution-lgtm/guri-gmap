@@ -202,6 +202,14 @@
     sel.onchange = () => showYear(+sel.value);
     $('#effOnly').onchange = () => drawList(+sel.value);
     $('#list').onclick = ev => { const li = ev.target.closest('li[data-k]'); if (!li) return; const t = yearData(+sel.value).find(x => key(x) === li.dataset.k); if (t) toggle(t); };
-    showYear(now);
+    // 처음에는 자료가 준비된(미리 만든 파일이 있는) 가장 최근 해를 연다. 없으면 올해.
+    (async () => {
+      let y0 = now;
+      for (let y = now; y > now - 8; y--) {
+        const ok = await fetch(`data/typhoon/season_${y}.json`, { method: 'HEAD' }).then(r => r.ok).catch(() => false);
+        if (ok) { y0 = y; break; }
+      }
+      sel.value = y0; showYear(y0);
+    })();
   });
 })();
