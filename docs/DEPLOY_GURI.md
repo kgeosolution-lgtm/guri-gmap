@@ -193,20 +193,20 @@ hosts 가 필요하면 메모장을 **관리자 권한으로** 열어 `C:\Window
 https://www.guri.go.kr/gmapsvr/rest/services/Hosted/<서비스이름>/FeatureServer?f=json
 ```
 
-| 그룹          | 서비스 이름                                                                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 시즌·겨울     | `winter_shelter` `winter_saltbox_new` `winter_icyroad_l` `winter_icyroad_p` `culture_dulle` `culture_dulle_fac` `culture_hiking_new` `culture_hiking_fac_new` |
-| 치안안심      | `safety_all` `safety_secure_map`(1번 레이어)                                                                                                                  |
-| 건강·의료     | `health_hospital` `health_lifecare` `health_pharmacy` `health_vaccine`                                                                                        |
-| 생활편의      | `life_parking` `life_restroom` `life_gas` `life_evcharge_new` `life_lpg` `life_kiosk` `life_wifi` `life_mosquito`                                             |
-| 우수맛집      | `restaurant_long` `restaurant_waguri`                                                                                                                         |
-| 문화·여가     | `culture_park` `culture_sports` `autumn_foliage` (+ 둘레길·등산로)                                                                                            |
-| 반려동물      | `pet_hospital` `pet_pharmacy` `pet_service` `pet_stray`                                                                                                       |
-| 교통          | `transit_bus_p` `transit_bus_l`                                                                                                                               |
-| 공통          | `구리시경계` `행정동경계`                                                                                                                                     |
-| 연속지적도    | `LSMD_CONT_LDREG_41310` (아이템 `452bf1326d694183b675f6b81e6b48ee`, 공개 완료)                                                                                |
-| 배경 벡터타일 | `NGII_MAP_SD_20260901` `GURI_BND` `Korea_Boundary` (`.../VectorTileServer`)                                                                                   |
-| 3D            | 웹씬 `b5e573a06e7f4195bb2f092aad19b253` — `https://www.guri.go.kr/gmap/home/item.html?id=b5e573a06e7f4195bb2f092aad19b253` 이 로그인 없이 열려야 함           |
+| 그룹          | 서비스 이름                                                                                                                                                                      |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 시즌·겨울     | `guri_shelter`(통합쉼터, 한파 행만) `winter_saltbox_new` `winter_icyroad_l` `winter_icyroad_p` `culture_dulle` `culture_dulle_fac` `culture_hiking_new` `culture_hiking_fac_new` |
+| 치안안심      | `safety_all` `safety_secure_map`(1번 레이어)                                                                                                                                     |
+| 건강·의료     | `health_hospital` `health_lifecare` `health_pharmacy` `health_vaccine`                                                                                                           |
+| 생활편의      | `life_parking` `life_restroom` `life_gas` `life_evcharge_new` `life_lpg` `life_kiosk` `life_wifi` `life_mosquito`                                                                |
+| 우수맛집      | `restaurant_long` `restaurant_waguri`                                                                                                                                            |
+| 문화·여가     | `culture_park` `culture_sports` `autumn_foliage` (+ 둘레길·등산로)                                                                                                               |
+| 반려동물      | `pet_hospital` `pet_pharmacy` `pet_service` `pet_stray`                                                                                                                          |
+| 교통          | `transit_bus_p` `transit_bus_l`                                                                                                                                                  |
+| 공통          | `구리시경계` `행정동경계`                                                                                                                                                        |
+| 연속지적도    | `LSMD_CONT_LDREG_41310` (아이템 `452bf1326d694183b675f6b81e6b48ee`, 공개 완료)                                                                                                   |
+| 배경 벡터타일 | `NGII_MAP_SD_20260901` `GURI_BND` `Korea_Boundary` (`.../VectorTileServer`)                                                                                                      |
+| 3D            | 웹씬 `b5e573a06e7f4195bb2f092aad19b253` — `https://www.guri.go.kr/gmap/home/item.html?id=b5e573a06e7f4195bb2f092aad19b253` 이 로그인 없이 열려야 함                              |
 
 포털 **콘텐츠 > 필터 "공유: 모든 사용자"** 로 좁혀 위 목록이 다 있는지 본다. 빠진 항목은 **공유 > 모든 사용자(공개)**. 항목 **제목**은 바꿔도 되지만 **서비스 이름(URL)** 은 바꾸면 안 된다.
 
