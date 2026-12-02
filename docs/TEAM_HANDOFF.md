@@ -1163,3 +1163,10 @@ npm run build, npx prettier --check src public/styles/site-shell.css, git diff -
 - 통합쉼터 구조: 한 지점당 포인트 1개, 83개 항목. `무더위운영`/`한파운영`(Y/N)으로 계절 구분, `운영여부`·`표출여부`, `이용구분`(누구나 32 / 특정인 120), `시설구분`·`세부구분`(회원이용시설 119 등), `위치`, `운영시간(한파)_기본운영/연장운영/추가운영_{운영일,시작시간,종료시간,운영여부}`, `난방기기`(정리 열) + `보유현황_난방기기(한파)_{열풍기,히터,난로,라디에이터}(대)`, `이용가능인원(명)`, `장애인이용편의시설`, `관리_한파_1~3_{부서명,성명,연락처}`, `비고_한파`.
 - `theme.html` 한파쉼터: `rowFilter` = 한파운영 Y 이고 미운영·미표출이 아닌 행. 항목 찾기 `sv(r,label)` 는 기호·공백·단위를 뺀 이름으로 비교해 ArcGIS 가 괄호를 `_` 로 바꾼 이름(`운영시간_한파__기본운영_운영일`, `이용가능인원_명_`)도 그대로 찾는다. 팝업: 이용대상(누구나 / 회원 등 특정인) · 시설(시설구분·세부구분) · 운영시간(`shelterHours`: 요일 압축 '월~금', 기본 + 연장 + 주말 추가) · 난방기기(`shelterGear`) · 이용가능인원 · 장애인 편의시설(설치일 때만) · 관리·문의(부서명·연락처, **성명은 비공개**) · 안내(비고_한파). 목록 부제: '회원만 이용 · 회원이용시설' / '누구나 이용 · 공공청사'. 점검사항·무더위 항목·좌표·관리년도 등은 숨김.
 - 검증: 하네스(원본 이름·ArcGIS 변환 이름·여름전용·미운영 4건 → 칩 2, 목록 2, 팝업 정상), theme `node --check`, `npm run build:deploy`, `git diff --check`. 브랜치 `work/kangmina-shelter-fields`.
+
+## 2026-12-02 3D 공간 필터가 안 먹던 진짜 원인 — 필터 폴리곤이 포털 리소스 파일에 있음 → 스냅샷에 내장 (담당: 강민아)
+
+- 웹씬 JSON 의 `polygonFilter.geometries` 는 폴리곤이 아니라 항목 리소스 경로 문자열(`./resources/geometries/<id>.json`)이다. 스냅샷은 그 문자열만 담고 있어 사이트에서 필터가 **빈 폴리곤**으로 적용돼 아무것도 안 가려졌다(앞의 `mergeSceneFilter` 는 맞지만 재료가 없었던 것).
+- 조치: `scene-sanitize.mjs` `inlinePolygonFilters(j, loadResource)` — 모든 레이어(그룹 안 포함)의 `polygonFilter` 리소스를 받아 배열로 바꿔 넣는다(배열 / `{geometries:[…]}` / 폴리곤 하나 / 객체 안 첫 폴리곤 배열 모두 처리, 못 받으면 그 레이어의 필터를 지우고 로그). `fetch-scene.mjs` 가 `…/items/<id>/resources/geometries/<id>.json` 에서 받아 적용하고 `[scene snapshot] 필터: …` 로 출력.
+- 반영: `npm run fetch:scene`(또는 `build:guri`) 로 스냅샷을 다시 받아야 한다. 미리보기도 맞추려면 받은 `public/maps/data/scene.json` 커밋.
+- 검증: 가짜 리소스로 단위 테스트(배열·객체·404 → 제거), `node --check`, prettier, `git diff --check`. 실제 리소스는 개발 환경에서 못 받음(구리 포털 차단). 브랜치 `work/kangmina-3d-inline-filter`.
