@@ -404,7 +404,7 @@ def update_attrs(stoken, objectid, attrs):
 
 
 def backfill_thumbs():
-    """thumb_url 이 비어 있고 작업 폴더에 Stray zip 이 남아 있는 스캔: 썸네일을 만들어 서빙 폴더에 두고 필드를 채운다."""
+    """thumb_url 이 비어 있는 스캔: 원본 zip → 업로드한 GLB → 서빙 중인 GLB 순으로 썸네일을 만들어 서빙 폴더에 두고 필드를 채운다."""
     import subprocess
     stoken = token(CFG["server_url"])
     if "thumb_url" not in layer_fields(stoken):
@@ -417,14 +417,16 @@ def backfill_thumbs():
         job_id = os.path.splitext(os.path.basename(a["glb_url"]))[0]
         job_dir = os.path.join(CFG["data_root"], job_id)
         meta_path = os.path.join(job_dir, "job.json")
-        if not os.path.exists(meta_path):
-            print(f"  OID {a.get('objectid')}: 작업 폴더 없음 ({job_id}) → 건너뜀")
-            continue
-        meta = json.load(open(meta_path, "r", encoding="utf-8"))
+        served_glb = os.path.join(CFG["glb_serve_dir"], job_id + ".glb")
+        has_job = os.path.exists(meta_path)
+        meta = json.load(open(meta_path, "r", encoding="utf-8")) if has_job else {}
         zip_path = meta.get("scan_zip") or ""
-        thumb = os.path.join(job_dir, "out", "thumb.jpg")
+        # 작업 폴더가 없는 옛 기록(2026-03)은 서빙 폴더에 바로 그린다 (빈 작업 폴더를 새로 만들지 않는다)
+        thumb = os.path.join(job_dir, "out", "thumb.jpg") if has_job else os.path.join(CFG["glb_serve_dir"], job_id + ".jpg")
         if not os.path.exists(thumb):
             glb_path = meta.get("glb_path") or ""
+            if not (glb_path and os.path.exists(glb_path)):
+                glb_path = served_glb
             if zip_path and os.path.exists(zip_path):
                 cmd = [CFG["worker_python"], "-I", os.path.join(CFG["worker_dir"], "thumbnail.py"), "--zip", zip_path, "--out", thumb]
             elif glb_path and os.path.exists(glb_path):    # LAS + GLB 업로드: 메시를 그려서 만든다 (2026-12-30)
@@ -439,7 +441,8 @@ def backfill_thumbs():
                 continue
         os.makedirs(CFG["glb_serve_dir"], exist_ok=True)
         import shutil
-        shutil.copy2(thumb, os.path.join(CFG["glb_serve_dir"], job_id + ".jpg"))
+        if has_job:
+            shutil.copy2(thumb, os.path.join(CFG["glb_serve_dir"], job_id + ".jpg"))
         url = f"{CFG['glb_serve_url']}/{job_id}.jpg"
         print(f"  OID {a.get('objectid')} '{a.get('scan_title')}' thumb_url → {url}: {update_attrs(stoken, a['objectid'], {'thumb_url': url})}")
         done += 1
