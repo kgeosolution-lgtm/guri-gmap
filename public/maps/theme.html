@@ -578,6 +578,39 @@ function cctvTheme(o){
     hidePat:/위도|경도|좌표|기준일|제공기관|데이터|objectid|globalid|shape|설치목적|카메라|화소|촬영|보관|설치년월|설치연월|설치일|관리기관|행정동|법정동|코드$|^번호$|연번/i,
     foot:o.foot, info:o.info};
 }
+/* 치안안심_안전비상벨(safety_bell) 테마 — 시민 관점: 어디에 있고(설치위치·장소 유형), 누르면 누구와 연결되는지(양방향 통화·경찰 등 연계), 최근 점검이 정상인지, 문의는 어디로 */
+const BELL_LOC=['설치위치','설치장소','설치장소명','설치지점','장소','위치','상세위치'];
+function yesish2(v){ return valOK(v)&&/^(y|예|연계|있음|o|1|true|설치)$/i.test(String(v).trim()); }
+function epochYmd(v){ if(!valOK(v)) return null; const s=String(v).trim();
+  if(/^\d{11,}$/.test(s)){ const d=new Date(Number(s)); const y=d.getUTCFullYear(); return y>=1950&&y<=2100? y+'.'+(d.getUTCMonth()+1)+'.'+d.getUTCDate() : null; }
+  return ymd(s); }
+function bellTheme(){
+  const linkTxt=(r,pv)=>{ const L=[]; if(yesish2(pv(r,['경찰연계유무','경찰연계'],true))) L.push('경찰');
+    if(yesish2(pv(r,['경비업체연계유무','경비업체연계'],true))) L.push('경비업체'); if(yesish2(pv(r,['관리사무소연계유무','관리사무소연계'],true))) L.push('관리사무소');
+    return L.length? L.join('·')+' 연계' : null; };
+  return {routeBy:'addr',short:'CCTV 및 비상벨',c:'#E8464A',sym:'safety_cctv_bell',type:'list',withDyn:true,auto:false,
+    src:{url:U('safety_bell')},
+    fields:{name:BELL_LOC,addr:CCTV_ADDR,tel:['관리기관전화번호','관리기관전화','관리기관연락처','전화번호','연락처']},
+    nameFn:(r,pv)=>{ const n=pv(r,BELL_LOC,true); if(valOK(n)) return String(n);
+      const a=pv(r,CCTV_ADDR,true); return valOK(a)? String(a).replace(/^경기도\s*/,'').replace(/^구리시\s*/,'') : '안전비상벨'; },
+    listSub:(r,pv)=>{ const k=pv(r,['설치장소유형','장소유형','설치장소구분'],true), a=pv(r,CCTV_ADDR,true), n=pv(r,BELL_LOC,true);
+      return [valOK(k)? String(k) : null, valOK(a)&&valOK(n)? String(a).replace(/^경기도\s*구리시\s*/,'') : null].filter(Boolean).join(' · ')||null; },   /* 설치위치가 없어 주소가 제목이 된 행은 주소를 되풀이하지 않는다 */
+    chips:[{fn:(r,pv)=>{ const w=pv(r,['연계방식','통화방식'],true); return valOK(w)? (/양방향/.test(String(w))? '🔔 양방향 통화' : '🔔 '+String(w)) : null; }},
+           {fn:(r,pv)=>{ const k=pv(r,['설치장소유형','장소유형','설치장소구분'],true); return valOK(k)? '📍 '+String(k) : null; }},
+           {fn:(r,pv)=>{ const g=pv(r,['최종점검결과구분','최종점검결과','점검결과'],true); return valOK(g)&&/정상|양호/.test(String(g))? '✅ 최근 점검 정상' : null; }}],
+    addrTitle:'📍 설치 위치', telTitle:'📞 관리기관 전화', telLabel:'관리기관에 전화하기',
+    guide:'위급할 때 비상벨을 누르면 관제센터와 바로 연결돼요<br>망설이지 말고 눌러 주세요',
+    pop:[['🔔','통화 방식',(r,pv)=>{ const w=pv(r,['연계방식','통화방식'],true); if(!valOK(w)) return null; return /양방향/.test(String(w))? '양방향 통화 — 관제센터 직원과 바로 말할 수 있어요' : String(w); }],
+         ['🚔','연계 기관',linkTxt],
+         ['➕','부가 기능',['부가기능','부가기능명']],
+         ['📍','장소 유형',['설치장소유형','장소유형','설치장소구분']],
+         ['🗓️','설치 연도',(r,pv)=>{ const y=pv(r,['안전비상벨설치년도','설치년도','설치연도','설치년월'],true); if(!valOK(y)) return null; const n=cctvNum(y); return n>1950&&n<2100? n+'년' : (cctvYm(y)||null); }],
+         ['🔧','최근 점검',(r,pv)=>{ const d=epochYmd(pv(r,['최종점검일자','점검일자','최종점검일'],true)), g=pv(r,['최종점검결과구분','최종점검결과','점검결과'],true); return [d,valOK(g)? String(g) : null].filter(Boolean).join(' · ')||null; }],
+         ['🏛️','관리기관',['관리기관명','관리기관','관리부서','운영기관']]],
+    hidePat:/관리번호|위도|경도|좌표|기준일|제공기관|데이터|objectid|globalid|shape|설치목적|연계|부가기능|장소유형|설치년도|설치연도|점검|관리기관|행정동|법정동|코드$|^번호$|연번/i,
+    foot:'장난으로 누르면 출동 공백이 생겨요. 위급할 땐 112·119 신고도 함께 하세요',
+    info:'위급 상황에서 관제센터와 바로 통화할 수 있는 안전비상벨 위치입니다.'};
+}
 const SAFETY_PRESETS={
    '무더위·한파쉼터':{listTime:true,short:'쉼터',c:'#2F6FE4',sym:'safety_shelter',type:'list',
      guide:'덥거나 추울 때 들러서 쉬어가세요<br>운영 시간은 계절에 따라 달라져요',
@@ -807,10 +840,12 @@ const GROUPS={
  }},
  '치안안심':{ icon:'치안안심', accent:'#B9473B', themes:{},   /* 2026-10 구리시 요청: '안전·재난' → '치안안심'. safety_all 한 레이어의 '시설 종류' 값마다 칩을 만든다(buildDynThemes). 옛 주소(group=안전·재난)는 GROUP_ALIAS 로 이어짐 */
    dyn:{url:U('safety_all'),field:['시설물','시설종류','시설물종류','시설물종별','시설종별','시설구분','시설물구분','시설유형','시설물유형','종류','유형','분류','구분','type','kind','category'],hide:['구분'],   /* hide: 자료 구분용 항목은 팝업에서 늘 숨김 */
-   /* skip: safety_all 의 종류 가운데 칩을 만들지 않는 값 — CCTV 는 2026-12 발행된 치안안심_CCTV(safety_cctv) 전용 레이어로 옮겼다(아래 extra 3종). 'CCTV 및 비상벨'은 그대로 둔다 */
-   skip:(v)=>/CCTV|씨씨티비/i.test(String(v))&&!/비상벨|안심벨|긴급벨/.test(String(v)),
+   /* skip: safety_all 의 종류 가운데 칩을 만들지 않는 값 — CCTV 3종은 치안안심_CCTV(safety_cctv), 'CCTV 및 비상벨'은 치안안심_안전비상벨(safety_bell) 전용 레이어로 옮겼다(아래 extra). 목적 없는 'CCTV'는 표시하지 않음 */
+   skip:(v)=>/CCTV|씨씨티비|비상벨|안심벨/i.test(String(v)),
    /* extra: safety_all 과 별도로 넣는 고정 테마. withDyn:true 인 테마는 종류 칩과 같은 순서 규칙(SAFETY_ORDER)으로 섞어 배치, 나머지는 종류 칩 뒤 */
    extra:{
+   /* 치안안심_안전비상벨(safety_bell, 662건) — 칩 제목은 전처럼 'CCTV 및 비상벨'. 항목: 안전비상벨관리번호·설치목적(방범용)·설치장소유형(공원/가로변/기타)·설치위치·소재지도로명주소(빈값)·소재지지번주소·연계방식(양방향)·경찰/경비업체/관리사무소연계유무·부가기능·안전비상벨설치년도·최종점검일자(날짜형)·최종점검결과구분·관리기관명·관리기관전화번호 */
+   'CCTV 및 비상벨':bellTheme(),
    /* 치안안심_CCTV(safety_cctv) — 설치목적구분으로 3종 분리: 방범용(생활방범·차량방범) / 주정차단속(교통단속·교통정보수집) / 재난용(재난재해). 그 밖의 목적은 표시하지 않는다 */
    '방범용 CCTV':cctvTheme({short:'방범용 CCTV',sym:'safety_cctv',c:'#2F6FE4',re:/생활방범|차량방범|방범/,
      guide:'골목과 밤길 안전을 지키는 방범 카메라예요<br>영상 열람이 필요하면 관리기관에 문의하세요',
@@ -2149,7 +2184,7 @@ const SAFETY_RULES=[   /* 순서대로 첫 일치. 문자열이면 옛 설정 �
      info:'도로 반사경 위치입니다.'}]
 ];
 /* safety_all 의 '시설물' 값 12가지(담당자 캡처 기준). 자료를 못 받았을 때도 이 이름으로 0건 칩을 만들어 다른 주제처럼 칩이 보이게 한다 — 자료가 오면 실제 값으로 바꿔 끼운다 */
-const SAFETY_KNOWN=['AED','CCTV 및 비상벨','지킴이집','소방시설','안심가림판 공중화장실','로고젝터','안심안내판','산악구급함'];   /* CCTV 3종은 safety_cctv 전용 테마(dyn.extra, withDyn) */
+const SAFETY_KNOWN=['AED','지킴이집','소방시설','안심가림판 공중화장실','로고젝터','안심안내판','산악구급함'];   /* CCTV 3종(safety_cctv)·비상벨(safety_bell)은 전용 테마(dyn.extra, withDyn) */
 const SAFETY_ORDER=['AED','심장','비상벨','방범','주정차','재난','CCTV','귀갓길','지킴이','소방','소화','대피','쉼터','보호구역','택배','경찰','지구대','파출소','보안등','가로등','화장실','로고젝터','안내판','구급함'];   /* 칩 순서 */
 const SAFETY_COLORS=['#D3422C','#2F6FE4','#01A774','#7A5FD0','#E8940F','#6C8296'];
 function safetyThemeFor(value,url,field,idx,constFields){
