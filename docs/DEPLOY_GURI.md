@@ -196,7 +196,7 @@ https://www.guri.go.kr/gmapsvr/rest/services/Hosted/<서비스이름>/FeatureSer
 | 그룹          | 서비스 이름                                                                                                                                                                      |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 시즌·겨울     | `guri_shelter`(통합쉼터, 한파 행만) `winter_saltbox_new` `winter_icyroad_l` `winter_icyroad_p` `culture_dulle` `culture_dulle_fac` `culture_hiking_new` `culture_hiking_fac_new` |
-| 치안안심      | `safety_all` `safety_cctv`(CCTV 3종) `safety_secure_map`(1번 레이어)                                                                                                             |
+| 치안안심      | `safety_all` `safety_cctv`(CCTV 3종) `safety_bell`(CCTV 및 비상벨) `safety_secure_map`(1번 레이어)                                                                               |
 | 건강·의료     | `health_hospital` `health_lifecare` `health_pharmacy` `health_vaccine`                                                                                                           |
 | 생활편의      | `life_parking` `life_restroom` `life_gas` `life_evcharge_new` `life_lpg` `life_kiosk` `life_wifi` `life_mosquito`                                                                |
 | 우수맛집      | `restaurant_long` `restaurant_waguri`                                                                                                                                            |
