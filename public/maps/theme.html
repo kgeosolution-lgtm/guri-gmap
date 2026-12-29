@@ -584,6 +584,11 @@ function yesish2(v){ return valOK(v)&&/^(y|예|연계|있음|o|1|true|설치)$/i
 function epochYmd(v){ if(!valOK(v)) return null; const s=String(v).trim();
   if(/^\d{11,}$/.test(s)){ const d=new Date(Number(s)); const y=d.getUTCFullYear(); return y>=1950&&y<=2100? y+'.'+(d.getUTCMonth()+1)+'.'+d.getUTCDate() : null; }
   return ymd(s); }
+/* 연계방식: 양방향 = 벨을 누르면 신고자와 관제센터가 실시간으로 음성을 주고받으며 통화, 단방향 = 신고 신호만 전달(담당자 설명, 2026-12-29) */
+function bellWay(v){ if(!valOK(v)) return null; const s=String(v);
+  if(/양방향|2way|two/i.test(s)) return {chip:'양방향 통화',text:'양방향 — 벨을 누르면 관제센터와 실시간으로 음성을 주고받으며 통화할 수 있어요'};
+  if(/단방향|1way|one/i.test(s)) return {chip:'단방향 신고',text:'단방향 — 벨을 누르면 관제센터에 신고 신호가 전달돼요'};
+  return {chip:s,text:s}; }
 function bellTheme(){
   const linkTxt=(r,pv)=>{ const L=[]; if(yesish2(pv(r,['경찰연계유무','경찰연계'],true))) L.push('경찰');
     if(yesish2(pv(r,['경비업체연계유무','경비업체연계'],true))) L.push('경비업체'); if(yesish2(pv(r,['관리사무소연계유무','관리사무소연계'],true))) L.push('관리사무소');
@@ -595,10 +600,11 @@ function bellTheme(){
       const a=pv(r,CCTV_ADDR,true); return valOK(a)? String(a).replace(/^경기도\s*/,'').replace(/^구리시\s*/,'') : '안전비상벨'; },
     listSub:(r,pv)=>{ const k=pv(r,['설치장소유형','장소유형','설치장소구분'],true), a=pv(r,CCTV_ADDR,true), n=pv(r,BELL_LOC,true);
       return [valOK(k)? String(k) : null, valOK(a)&&valOK(n)? String(a).replace(/^경기도\s*구리시\s*/,'') : null].filter(Boolean).join(' · ')||null; },   /* 설치위치가 없어 주소가 제목이 된 행은 주소를 되풀이하지 않는다 */
-    chips:[{fn:(r,pv)=>{ const k=pv(r,['설치장소유형','장소유형','설치장소구분'],true); return valOK(k)? '📍 '+String(k) : null; }}],   /* 점검 결과·연계방식 해석은 넣지 않는다(담당자 요청, 2026-12-29) */
+    chips:[{fn:(r,pv)=>{ const w=bellWay(pv(r,['연계방식','통화방식'],true)); return w? '🔔 '+w.chip : null; }},
+           {fn:(r,pv)=>{ const k=pv(r,['설치장소유형','장소유형','설치장소구분'],true); return valOK(k)? '📍 '+String(k) : null; }}],   /* 점검 결과는 넣지 않는다(담당자 요청, 2026-12-29) */
     addrTitle:'📍 설치 위치', telTitle:'📞 관리기관 전화', telLabel:'관리기관에 전화하기',
     guide:'위급할 때 비상벨을 누르면 관제센터와 바로 연결돼요<br>망설이지 말고 눌러 주세요',
-    pop:[['🔔','연계 방식',['연계방식','통화방식']],   /* 자료 값 그대로(예: 양방향) — 통화 가능 여부는 자료로 확인되지 않아 풀어 쓰지 않는다 */
+    pop:[['🔔','연계 방식',(r,pv)=>{ const v=pv(r,['연계방식','통화방식'],true); const w=bellWay(v); return w? w.text : (valOK(v)? String(v) : null); }],
          ['🚔','연계 기관',linkTxt],
          ['➕','부가 기능',['부가기능','부가기능명']],
          ['📍','장소 유형',['설치장소유형','장소유형','설치장소구분']],
