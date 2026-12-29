@@ -538,6 +538,41 @@ function festTheme(){
 }
 
 /* 옛 '안전·재난' 테마 설정(팝업·심볼·안내) — 치안안심 그룹이 safety_all 의 시설 종류에 맞춰 재사용한다. 자료 주소(src)는 뺐음 */
+/* 치안안심_CCTV(safety_cctv) 테마 — 공공데이터 CCTV 표준 항목(설치목적구분·카메라대수·카메라화소수·촬영방면정보·보관일수·설치년월·관리기관명·관리기관전화번호·소재지도로명주소·소재지지번주소) 기준.
+   항목 이름은 후보를 넓게 두어 포털에서 이름이 조금 달라도 찾는다. 시민 관점: 어디에·무슨 목적으로·몇 대가·어느 방향을 보는지, 영상 문의는 어디로 */
+const CCTV_PURPOSE=['설치목적구분','설치목적','목적구분','설치용도','용도','목적'];
+const CCTV_LOC=['설치위치','설치장소','설치장소명','설치지점','지점명','장소','위치','상세위치'];
+const CCTV_ADDR=['소재지도로명주소','도로명주소','소재지지번주소','지번주소','소재지','주소'];
+function cctvPurpose(r,pv){ const p=pv(r,CCTV_PURPOSE,true); return valOK(p)? String(p).trim() : ''; }
+function cctvCams(r,pv){   /* '📷 3대 · 200만 화소' */
+  const n=pv(r,['카메라대수','카메라수','대수'],true), px=pv(r,['카메라화소수','화소수','화소'],true);
+  const parts=[];
+  if(valOK(n)&&/^\d+$/.test(String(n).trim())) parts.push(String(n).trim()+'대');
+  if(valOK(px)){ const v=Number(String(px).replace(/[^\d.]/g,''));
+    if(v>0) parts.push((v>=10000? Math.round(v/10000) : v)+'만 화소'); }
+  return parts.join(' · ')||null; }
+function cctvTheme(o){
+  return {routeBy:'addr',short:o.short,c:o.c,sym:o.sym,type:'list',withDyn:true,auto:false,
+    src:{url:U('safety_cctv')},
+    rowFilter:(r,pv)=>o.re.test(cctvPurpose(r,pv)),
+    fields:{name:CCTV_LOC.concat(CCTV_ADDR),addr:CCTV_ADDR,tel:['관리기관전화번호','관리기관전화','관리기관연락처','전화번호','연락처']},
+    nameFn:(r,pv)=>{ const n=pv(r,CCTV_LOC,true); if(valOK(n)) return String(n);
+      const a=pv(r,CCTV_ADDR,true); return valOK(a)? String(a).replace(/^경기도\s*/,'').replace(/^구리시\s*/,'') : o.short; },
+    listSub:(r,pv)=>{ const p=cctvPurpose(r,pv), c=cctvCams(r,pv); return [p||null,c? '📷 '+c : null].filter(Boolean).join(' · ')||null; },
+    chips:[{fn:(r,pv)=>{ const c=cctvCams(r,pv); return c? '📷 '+c : null; }},
+           {fn:(r,pv)=>{ const d=pv(r,['촬영방면정보','촬영방면','촬영방향','촬영범위'],true); return valOK(d)? '🧭 '+String(d) : null; }}],
+    addrTitle:'📍 설치 위치', telTitle:'📞 관리기관 전화', telLabel:'관리기관에 전화하기',
+    guide:o.guide,
+    pop:[['🎯','설치 목적',(r,pv)=>cctvPurpose(r,pv)||null],
+         ['🧭','촬영 방향',['촬영방면정보','촬영방면','촬영방향','촬영범위']],
+         ['📷','카메라',(r,pv)=>cctvCams(r,pv)],
+         ['💾','영상 보관',(r,pv)=>{ const d=pv(r,['보관일수','영상보관일수','보관기간'],true); return valOK(d)? String(d).replace(/일$/,'')+'일' : null; }],
+         ['🗓️','설치 시기',(r,pv)=>{ const d=pv(r,['설치년월','설치연월','설치일자','설치일','설치년도','설치연도'],true); if(!valOK(d)) return null;
+           const m=String(d).trim().match(/^(\d{4})[-./]?(\d{1,2})$/); return m? m[1]+'.'+(+m[2]) : ymd(d); }],   /* '2019-05' → 2019.5, 날짜면 ymd */
+         ['🏛️','관리기관',['관리기관명','관리기관','관리부서','운영기관']]],
+    hidePat:/위도|경도|좌표|기준일|제공기관|데이터|objectid|globalid|shape|설치목적|카메라|화소|촬영|보관|설치년월|설치연월|설치일|관리기관|행정동|법정동|코드$|^번호$|연번/i,
+    foot:o.foot, info:o.info};
+}
 const SAFETY_PRESETS={
    '무더위·한파쉼터':{listTime:true,short:'쉼터',c:'#2F6FE4',sym:'safety_shelter',type:'list',
      guide:'덥거나 추울 때 들러서 쉬어가세요<br>운영 시간은 계절에 따라 달라져요',
@@ -767,8 +802,23 @@ const GROUPS={
  }},
  '치안안심':{ icon:'치안안심', accent:'#B9473B', themes:{},   /* 2026-10 구리시 요청: '안전·재난' → '치안안심'. safety_all 한 레이어의 '시설 종류' 값마다 칩을 만든다(buildDynThemes). 옛 주소(group=안전·재난)는 GROUP_ALIAS 로 이어짐 */
    dyn:{url:U('safety_all'),field:['시설물','시설종류','시설물종류','시설물종별','시설종별','시설구분','시설물구분','시설유형','시설물유형','종류','유형','분류','구분','type','kind','category'],hide:['구분'],   /* hide: 자료 구분용 항목은 팝업에서 늘 숨김 */
-   /* extra: safety_all 과 별도로 넣는 고정 테마(종류별 칩 뒤에 붙음) — 여성안심귀갓길 4개 코스(선) */
+   /* skip: safety_all 의 종류 가운데 칩을 만들지 않는 값 — CCTV 는 2026-12 발행된 치안안심_CCTV(safety_cctv) 전용 레이어로 옮겼다(아래 extra 3종). 'CCTV 및 비상벨'은 그대로 둔다 */
+   skip:(v)=>/CCTV|씨씨티비/i.test(String(v))&&!/비상벨|안심벨|긴급벨/.test(String(v)),
+   /* extra: safety_all 과 별도로 넣는 고정 테마. withDyn:true 인 테마는 종류 칩과 같은 순서 규칙(SAFETY_ORDER)으로 섞어 배치, 나머지는 종류 칩 뒤 */
    extra:{
+   /* 치안안심_CCTV(safety_cctv) — 설치목적구분으로 3종 분리: 방범용(생활방범·차량방범) / 주정차단속(교통단속·교통정보수집) / 재난용(재난재해). 그 밖의 목적은 표시하지 않는다 */
+   '방범용 CCTV':cctvTheme({short:'방범용 CCTV',sym:'safety_cctv',c:'#2F6FE4',re:/생활방범|차량방범|방범/,
+     guide:'골목과 밤길 안전을 지키는 방범 카메라예요<br>영상 열람이 필요하면 관리기관에 문의하세요',
+     foot:'영상 열람·제공은 개인정보 보호 절차에 따라 관리기관에 신청해야 해요',
+     info:'생활방범·차량방범 목적으로 설치된 방범용 CCTV 위치입니다.'}),
+   '주정차단속 CCTV':cctvTheme({short:'주정차단속 CCTV',sym:'safety_cctv_parking',c:'#F0A02C',re:/교통단속|교통정보|주정차/,
+     guide:'불법 주정차를 단속하는 카메라예요<br>이 근처엔 잠깐이라도 세우지 말아 주세요',
+     foot:'단속 시간과 유예 기준은 구리시 주정차 단속 안내를 따라요',
+     info:'교통단속·교통정보수집 목적으로 설치된 주정차단속 CCTV 위치입니다.'}),
+   '재난용 CCTV':cctvTheme({short:'재난용 CCTV',sym:'safety_cctv_disaster',c:'#0F8A8A',re:/재난|재해/,
+     guide:'하천·침수 위험 지역을 살피는 재난 감시 카메라예요<br>호우·태풍 때는 재난 문자와 안내 방송을 확인하세요',
+     foot:'재난 상황에서는 이 카메라 주변 하천·저지대 접근을 피하세요',
+     info:'재난재해 감시 목적으로 설치된 재난용 CCTV 위치입니다.'}),
    '안심귀갓길':{short:'안심귀갓길',c:'#7A5FD0',sym:'safety_nightcctv',type:'list',colorBy:'course',
      src:{url:H+"safety_secure_map/FeatureServer/1"},
      fields:{name:['명칭','노선명','코스명']},
@@ -2094,7 +2144,7 @@ const SAFETY_RULES=[   /* 순서대로 첫 일치. 문자열이면 옛 설정 �
      info:'도로 반사경 위치입니다.'}]
 ];
 /* safety_all 의 '시설물' 값 12가지(담당자 캡처 기준). 자료를 못 받았을 때도 이 이름으로 0건 칩을 만들어 다른 주제처럼 칩이 보이게 한다 — 자료가 오면 실제 값으로 바꿔 끼운다 */
-const SAFETY_KNOWN=['AED','CCTV 및 비상벨','주정차단속 CCTV','CCTV','재난용 CCTV','방범용 CCTV','지킴이집','소방시설','안심가림판 공중화장실','로고젝터','안심안내판','산악구급함'];
+const SAFETY_KNOWN=['AED','CCTV 및 비상벨','지킴이집','소방시설','안심가림판 공중화장실','로고젝터','안심안내판','산악구급함'];   /* CCTV 3종은 safety_cctv 전용 테마(dyn.extra, withDyn) */
 const SAFETY_ORDER=['AED','심장','비상벨','방범','주정차','재난','CCTV','귀갓길','지킴이','소방','소화','대피','쉼터','보호구역','택배','경찰','지구대','파출소','보안등','가로등','화장실','로고젝터','안내판','구급함'];   /* 칩 순서 */
 const SAFETY_COLORS=['#D3422C','#2F6FE4','#01A774','#7A5FD0','#E8940F','#6C8296'];
 function safetyThemeFor(value,url,field,idx,constFields){
@@ -2121,12 +2171,17 @@ async function buildDynThemes(g,loader){
   const rank=v=>{ const i=SAFETY_ORDER.findIndex(s=>String(v).toUpperCase().indexOf(s.toUpperCase())>-1); return i<0? 99 : i; };
   /* 종류별 칩과 고정 테마(안심귀갓길 등)를 매번 새로 깔아 순서를 지킨다: 종류 칩 → 고정 테마 */
   Object.keys(G.themes).forEach(k=>{ if(G.themes[k].placeholder||(G.dyn.extra&&G.dyn.extra[k])) delete G.themes[k]; });
-  const addExtra=()=>{ Object.assign(G.themes,G.dyn.extra||{}); };
+  const extra=G.dyn.extra||{}; const skip=typeof G.dyn.skip==='function'? G.dyn.skip : null;
+  /* 종류 칩(built)과 withDyn 고정 테마를 SAFETY_ORDER 순서로 섞어 놓고(같은 순위면 원래 차례), 나머지 고정 테마는 맨 뒤 */
+  const place=(built,order)=>{
+    const keys=order.filter(k=>!(skip&&skip(k))).concat(Object.keys(extra).filter(k=>extra[k].withDyn));
+    keys.map((k,i)=>({k,i,r:rank(k)})).sort((a,b)=>a.r-b.r||a.i-b.i).forEach(({k})=>{ G.themes[k]=(extra[k]&&extra[k].withDyn)? extra[k] : built[k]; });   /* 같은 이름이 safety_all 에도 있으면 전용 레이어 테마가 우선 */
+    Object.keys(extra).forEach(k=>{ if(!extra[k].withDyn) G.themes[k]=extra[k]; }); };
+  const addExtra=()=>{ Object.assign(G.themes,extra); };
   if(!rows.length){ console.warn('[치안안심] 자료 0건 — 레이어 공개(모든 사용자) 설정과 주소를 확인:',url);
     dataCache[url]=[]; dataCache[url].__failed=true;   /* 실패 표시(다음 진입 때 다시 받음). 지우면 아래 jobs 가 같은 주소를 한 번 더 요청한다 */
     /* 자료가 없어도 알려진 12종을 0건 칩으로 깔아 둔다 — 다른 주제처럼 전체 옆에 시설 칩이 보이게 */
-    SAFETY_KNOWN.slice().sort((a,b)=>rank(a)-rank(b)).forEach((v,i)=>{ const t=safetyThemeFor(v,url,'시설물',i,G.dyn.hide||[]); t.placeholder=true; G.themes[v]=t; });
-    addExtra();
+    { const built={}; SAFETY_KNOWN.forEach((v,i)=>{ const t=safetyThemeFor(v,url,'시설물',i,G.dyn.hide||[]); t.placeholder=true; built[v]=t; }); place(built,SAFETY_KNOWN.slice()); }
     G.dynRetry=(G.dynRetry||0)+1;
     if(G.dynRetry<=2) setTimeout(()=>{ if(curGroup===g&&!G.dynBuilt) setGroup(g,curCat,false); },3000);   /* 첫 요청이 실패하면 3초 뒤 조용히 다시(최대 2번) */
     return; }
@@ -2140,9 +2195,9 @@ async function buildDynThemes(g,loader){
   const counts={}; rows.forEach(r=>{ const v=r[field]; if(v!=null&&String(v).trim()) counts[v]=(counts[v]||0)+1; });
   const vals=Object.keys(counts).sort((a,b)=>rank(a)-rank(b)||counts[b]-counts[a]);
   const constFields=keys.filter(k=>k!==field&&nDistinct(k)<=1);   /* 예: 구분='구리시시설물' */
-  vals.forEach((v,i)=>{ G.themes[v]=safetyThemeFor(v,url,field,i,constFields.concat(G.dyn.hide||[])); });
-  addExtra(); G.dynField=field;
-  console.info('[치안안심] 시설 종류 항목 "'+field+'" → '+vals.length+'가지: '+vals.join(', '));
+  { const built={}; vals.forEach((v,i)=>{ built[v]=safetyThemeFor(v,url,field,i,constFields.concat(G.dyn.hide||[])); }); place(built,vals); }
+  G.dynField=field;
+  console.info('[치안안심] 시설 종류 항목 "'+field+'" → '+vals.length+'가지: '+vals.join(', ')+(skip? ' (칩 제외: '+vals.filter(skip).join(', ')+')' : ''));
 }
 /* 보고 있는 동안 자료를 조용히 다시 받는다(autoRefresh 테마가 있는 그룹만, EV_SYNC_EVERY_MIN 분마다). 팝업은 열려 있으면 다시 열 때 새 상태로 */
 setInterval(async()=>{

@@ -1176,3 +1176,15 @@ npm run build, npx prettier --check src public/styles/site-shell.css, git diff -
 - 증상: 3D입체지도 첫 화면이 확대된 채 열림. 원인: 공간 필터를 걸면서 확대한 상태로 웹씬을 저장해 웹씬의 초기 시점이 바뀌었고(스냅샷 dcbb4d7: z 6762→4926, tilt 52→26), 사이트가 그 시점을 그대로 씀.
 - 조치(`scene.html`): `SCENE.homeCamera`(11-18 스냅샷의 구리시 전체 시점, 3857 좌표·heading·tilt)를 두고, 시작 때와 '처음 화면' 단추가 이 카메라를 쓴다(웹씬 시점은 `homeCamera` 가 null 일 때만). 이후 웹씬을 어떻게 저장해도 첫 화면은 그대로.
 - 검증: scene `node --check`, `npm run build:deploy`, `git diff --check`. 실제 화면은 미리보기에서 확인. 브랜치 `work/kangmina-3d-home-camera`.
+
+## 2026-12-29 치안안심 CCTV 를 전용 레이어(safety_cctv)로 — 설치목적구분 3종 분리, 시민용 팝업 (담당: 강민아)
+
+- 담당자 요청: 치안안심_CCTV 레이어(`Hosted/safety_cctv/FeatureServer`)로 방범용·주정차단속·재난용 CCTV 를 바꾸고, `설치목적구분`으로 나눈다 — 방범용: 생활방범·차량방범 / 주정차단속: 교통단속·교통정보수집 / 재난용: 재난재해. safety_all 의 'CCTV'(목적 없는 것)는 생활지도에서 뺀다.
+- `theme.html` 치안안심 그룹:
+  - `dyn.skip` 추가 — safety_all 종류 가운데 CCTV 계열(비상벨 제외) 4종은 칩을 만들지 않는다. `SAFETY_KNOWN`(0건 자리표시 목록)에서도 뺌.
+  - `dyn.extra` 에 `cctvTheme()` 로 만든 3종(`withDyn:true`). `buildDynThemes` 의 `place()` 가 종류 칩과 withDyn 테마를 `SAFETY_ORDER` 순서로 섞어 배치(AED → CCTV 및 비상벨 → 방범용 → 주정차단속 → 재난용 → 지킴이집…)하고, 이름이 겹치면 전용 레이어 테마가 우선. 안심귀갓길은 전처럼 맨 뒤.
+  - 행 거르기는 `rowFilter` 로 `설치목적구분` 정규식(방범: 생활방범·차량방범·방범, 주정차: 교통단속·교통정보·주정차, 재난: 재난·재해). 그 밖의 목적(어린이보호·쓰레기단속 등)은 표시하지 않음.
+  - 팝업(시민 관점): 제목 = 설치위치(없으면 도로명주소에서 '경기도 구리시' 뺀 것) → 칩 '📷 n대 · m만 화소'·'🧭 촬영방면' → 안내문 → 설치 위치(도로명·지번)·관리기관 전화 → 설치 목적·촬영 방향·카메라·영상 보관(n일)·설치 시기(2019.5)·관리기관 → 전화·길찾기 → 꼬리말(방범: 영상 열람은 관리기관 신청 / 주정차: 단속 기준 안내 / 재난: 하천·저지대 접근 주의). 위도·경도·기준일·제공기관·코드 항목은 숨김.
+  - 항목 이름은 공공데이터 CCTV 표준(설치목적구분·카메라대수·카메라화소수·촬영방면정보·보관일수·설치년월·관리기관명·관리기관전화번호·소재지도로명주소·소재지지번주소) 기준 후보를 넓게 둠. **실제 서비스 항목은 이 환경에서 못 읽음(guri.go.kr 차단)** → 미리보기에서 칩 건수·팝업 항목 확인 필요. 목적 값이 표준과 다르면 `cctvTheme` 의 `re` 만 고치면 됨.
+- 검증: 스텁 하네스(`pw/cctv-test.js`: safety_all 12종 + safety_cctv 7건 → 칩 순서·건수, 3종 목록, 팝업 항목, 어린이보호·쓰레기단속 제외), theme `node --check`, `npm run build:deploy`, `git diff --check`. `docs/DEPLOY_GURI.md` 서비스 목록에 `safety_cctv` 추가.
+- 구리 서버 반영: `npm run build:guri` 로 새 zip → 담당자 메일(GURI_SERVER_UPDATE.md 절차).
