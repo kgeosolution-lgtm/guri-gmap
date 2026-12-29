@@ -1188,3 +1188,9 @@ npm run build, npx prettier --check src public/styles/site-shell.css, git diff -
   - 항목 이름은 공공데이터 CCTV 표준(설치목적구분·카메라대수·카메라화소수·촬영방면정보·보관일수·설치년월·관리기관명·관리기관전화번호·소재지도로명주소·소재지지번주소) 기준 후보를 넓게 둠. **실제 서비스 항목은 이 환경에서 못 읽음(guri.go.kr 차단)** → 미리보기에서 칩 건수·팝업 항목 확인 필요. 목적 값이 표준과 다르면 `cctvTheme` 의 `re` 만 고치면 됨.
 - 검증: 스텁 하네스(`pw/cctv-test.js`: safety_all 12종 + safety_cctv 7건 → 칩 순서·건수, 3종 목록, 팝업 항목, 어린이보호·쓰레기단속 제외), theme `node --check`, `npm run build:deploy`, `git diff --check`. `docs/DEPLOY_GURI.md` 서비스 목록에 `safety_cctv` 추가.
 - 구리 서버 반영: `npm run build:guri` 로 새 zip → 담당자 메일(GURI_SERVER_UPDATE.md 절차).
+
+## 2026-12-29 치안안심 CCTV: 실제 safety_cctv 항목 형식에 맞춤(날짜형 설치년월·실수형 대수) (담당: 강민아)
+
+- 담당자 캡처(1,172건)로 실제 항목 확인: 관리기관명 '경기도 구리시', 소재지도로명주소는 대부분 빈값(지번주소만), 설치목적구분 '교통단속' 등, 카메라대수·보관일수는 실수형(5.000000), 카메라화소수 빈값, 촬영방면정보 '360도 전방면(주정차 금지구역)', 설치년월은 **날짜형**(JSON 은 epoch ms), 데이터기준일자 날짜형.
+- `theme.html`: `cctvNum()`(실수·'5대' → 5)로 카메라 대수·화소·보관일수 표기, `cctvYm()`으로 설치년월을 epoch/`2019-05`/`20190501`/`26. 12. 1.` 모두 '2026.12' 꼴로(UTC 기준이라 시간대 때문에 전달로 밀리지 않음, 1950~2100 밖이면 숨김). 도로명주소가 비면 제목·주소는 지번주소에서 '경기도 구리시' 를 뺀 값.
+- 검증: 하네스 `pw/cctv-test.js` 를 실제 형식(epoch 날짜·실수·빈 도로명)으로 바꿔 칩 건수·목록 둘째 줄·팝업(설치 시기 2026.12, 영상 보관 30일, 카메라 5대) 확인, theme `node --check`, `npm run build:deploy`, `git diff --check`.
