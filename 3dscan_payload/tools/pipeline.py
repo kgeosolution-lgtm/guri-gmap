@@ -191,8 +191,15 @@ def step_thumb(meta, out_dir, job_id):
                 subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT, text=True, timeout=300)
         except Exception as e:
             log(f"썸네일 생성 생략: {e}")
+    if not os.path.exists(src) and meta.get("glb_path") and os.path.exists(meta["glb_path"]):   # LAS + GLB: 사진이 없으니 메시를 그린다
+        cmd = [CFG["worker_python"], "-I", os.path.join(CFG["worker_dir"], "thumb_glb.py"), "--glb", meta["glb_path"], "--out", src]
+        try:
+            with open(os.path.join(out_dir, "worker_stdout.log"), "a", encoding="utf-8") as lf:
+                subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT, text=True, timeout=300)
+        except Exception as e:
+            log(f"썸네일 생성 생략: {e}")
     if not os.path.exists(src):
-        log("썸네일 없음 (legacy 업로드이거나 생성 실패)")
+        log("썸네일 없음 (생성 실패)")
         return ""
     os.makedirs(CFG["glb_serve_dir"], exist_ok=True)
     dest = os.path.join(CFG["glb_serve_dir"], f"{job_id}.jpg")

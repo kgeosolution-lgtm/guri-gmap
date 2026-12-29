@@ -1,6 +1,6 @@
 {
-  "once_id": "2026-11-16-rebuild-charts-all",
+  "once_id": "2026-12-30-thumbs-glb",
   "actions": [
-    {"op": "rebuild-glb", "jobs": "all"}
+    {"op": "backfill-thumbs"}
   ]
 }

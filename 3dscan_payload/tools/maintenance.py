@@ -424,11 +424,15 @@ def backfill_thumbs():
         zip_path = meta.get("scan_zip") or ""
         thumb = os.path.join(job_dir, "out", "thumb.jpg")
         if not os.path.exists(thumb):
-            if not (zip_path and os.path.exists(zip_path)):
-                print(f"  OID {a.get('objectid')}: zip 없음 (legacy) → 건너뜀")
+            glb_path = meta.get("glb_path") or ""
+            if zip_path and os.path.exists(zip_path):
+                cmd = [CFG["worker_python"], "-I", os.path.join(CFG["worker_dir"], "thumbnail.py"), "--zip", zip_path, "--out", thumb]
+            elif glb_path and os.path.exists(glb_path):    # LAS + GLB 업로드: 메시를 그려서 만든다 (2026-12-30)
+                cmd = [CFG["worker_python"], "-I", os.path.join(CFG["worker_dir"], "thumb_glb.py"), "--glb", glb_path, "--out", thumb]
+            else:
+                print(f"  OID {a.get('objectid')}: zip·GLB 없음 → 건너뜀")
                 continue
             os.makedirs(os.path.dirname(thumb), exist_ok=True)
-            cmd = [CFG["worker_python"], "-I", os.path.join(CFG["worker_dir"], "thumbnail.py"), "--zip", zip_path, "--out", thumb]
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
             if proc.returncode != 0 or not os.path.exists(thumb):
                 print(f"  OID {a.get('objectid')}: 썸네일 생성 실패: {(proc.stderr or proc.stdout)[-300:]}")
