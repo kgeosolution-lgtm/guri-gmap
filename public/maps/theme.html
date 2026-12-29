@@ -538,19 +538,25 @@ function festTheme(){
 }
 
 /* 옛 '안전·재난' 테마 설정(팝업·심볼·안내) — 치안안심 그룹이 safety_all 의 시설 종류에 맞춰 재사용한다. 자료 주소(src)는 뺐음 */
-/* 치안안심_CCTV(safety_cctv) 테마 — 공공데이터 CCTV 표준 항목(설치목적구분·카메라대수·카메라화소수·촬영방면정보·보관일수·설치년월·관리기관명·관리기관전화번호·소재지도로명주소·소재지지번주소) 기준.
+/* 치안안심_CCTV(safety_cctv) 테마 — 실제 항목(2026-12-29 담당자 캡처, 1,172건): 관리기관명·소재지도로명주소(대부분 빈값)·소재지지번주소·설치목적구분·카메라대수(실수형)·카메라화소수(빈값)·촬영방면정보·보관일수(실수형)·설치년월(날짜형)·관리기관전화번호·위도·경도·데이터기준일자.
    항목 이름은 후보를 넓게 두어 포털에서 이름이 조금 달라도 찾는다. 시민 관점: 어디에·무슨 목적으로·몇 대가·어느 방향을 보는지, 영상 문의는 어디로 */
 const CCTV_PURPOSE=['설치목적구분','설치목적','목적구분','설치용도','용도','목적'];
 const CCTV_LOC=['설치위치','설치장소','설치장소명','설치지점','지점명','장소','위치','상세위치'];
 const CCTV_ADDR=['소재지도로명주소','도로명주소','소재지지번주소','지번주소','소재지','주소'];
 function cctvPurpose(r,pv){ const p=pv(r,CCTV_PURPOSE,true); return valOK(p)? String(p).trim() : ''; }
 function cctvCams(r,pv){   /* '📷 3대 · 200만 화소' */
-  const n=pv(r,['카메라대수','카메라수','대수'],true), px=pv(r,['카메라화소수','화소수','화소'],true);
+  const n=cctvNum(pv(r,['카메라대수','카메라수','대수'],true)), px=cctvNum(pv(r,['카메라화소수','화소수','화소'],true));
   const parts=[];
-  if(valOK(n)&&/^\d+$/.test(String(n).trim())) parts.push(String(n).trim()+'대');
-  if(valOK(px)){ const v=Number(String(px).replace(/[^\d.]/g,''));
-    if(v>0) parts.push((v>=10000? Math.round(v/10000) : v)+'만 화소'); }
+  if(n>0) parts.push(n+'대');
+  if(px>0) parts.push((px>=10000? Math.round(px/10000) : px)+'만 화소');
   return parts.join(' · ')||null; }
+function cctvNum(v){ if(!valOK(v)) return 0; const n=Number(String(v).replace(/[^\d.]/g,'')); return isFinite(n)&&n>0? Math.round(n) : 0; }   /* 실수형(5.000000)·'5대' → 5 */
+/* 설치년월: ArcGIS 날짜형(epoch ms)·'2019-05'·'20190501' 모두 '2019.5' 로. 날짜형은 UTC 자정으로 저장돼 있어 UTC 기준으로 읽는다(시간대 때문에 전날로 밀리지 않게) */
+function cctvYm(v){ if(!valOK(v)) return null; const s=String(v).trim();
+  if(/^\d{11,}$/.test(s)||typeof v==='number'&&v>1e11){ const d=new Date(Number(s)); const y=d.getUTCFullYear(); return y>=1950&&y<=2100? y+'.'+(d.getUTCMonth()+1) : null; }
+  let m=s.match(/^(\d{4})[-./]?(\d{1,2})(?:[-./]?\d{1,2})?/); if(m) return m[1]+'.'+(+m[2]);
+  m=s.match(/^(\d{2})\.\s*(\d{1,2})\./); if(m) return '20'+m[1]+'.'+(+m[2]);   /* '26. 12. 1.' 표기 */
+  return null; }
 function cctvTheme(o){
   return {routeBy:'addr',short:o.short,c:o.c,sym:o.sym,type:'list',withDyn:true,auto:false,
     src:{url:U('safety_cctv')},
@@ -566,9 +572,8 @@ function cctvTheme(o){
     pop:[['🎯','설치 목적',(r,pv)=>cctvPurpose(r,pv)||null],
          ['🧭','촬영 방향',['촬영방면정보','촬영방면','촬영방향','촬영범위']],
          ['📷','카메라',(r,pv)=>cctvCams(r,pv)],
-         ['💾','영상 보관',(r,pv)=>{ const d=pv(r,['보관일수','영상보관일수','보관기간'],true); return valOK(d)? String(d).replace(/일$/,'')+'일' : null; }],
-         ['🗓️','설치 시기',(r,pv)=>{ const d=pv(r,['설치년월','설치연월','설치일자','설치일','설치년도','설치연도'],true); if(!valOK(d)) return null;
-           const m=String(d).trim().match(/^(\d{4})[-./]?(\d{1,2})$/); return m? m[1]+'.'+(+m[2]) : ymd(d); }],   /* '2019-05' → 2019.5, 날짜면 ymd */
+         ['💾','영상 보관',(r,pv)=>{ const d=cctvNum(pv(r,['보관일수','영상보관일수','보관기간'],true)); return d>0? d+'일' : null; }],
+         ['🗓️','설치 시기',(r,pv)=>{ return cctvYm(pv(r,['설치년월','설치연월','설치일자','설치일','설치년도','설치연도'],true)); }],
          ['🏛️','관리기관',['관리기관명','관리기관','관리부서','운영기관']]],
     hidePat:/위도|경도|좌표|기준일|제공기관|데이터|objectid|globalid|shape|설치목적|카메라|화소|촬영|보관|설치년월|설치연월|설치일|관리기관|행정동|법정동|코드$|^번호$|연번/i,
     foot:o.foot, info:o.info};
