@@ -595,17 +595,14 @@ function bellTheme(){
       const a=pv(r,CCTV_ADDR,true); return valOK(a)? String(a).replace(/^경기도\s*/,'').replace(/^구리시\s*/,'') : '안전비상벨'; },
     listSub:(r,pv)=>{ const k=pv(r,['설치장소유형','장소유형','설치장소구분'],true), a=pv(r,CCTV_ADDR,true), n=pv(r,BELL_LOC,true);
       return [valOK(k)? String(k) : null, valOK(a)&&valOK(n)? String(a).replace(/^경기도\s*구리시\s*/,'') : null].filter(Boolean).join(' · ')||null; },   /* 설치위치가 없어 주소가 제목이 된 행은 주소를 되풀이하지 않는다 */
-    chips:[{fn:(r,pv)=>{ const w=pv(r,['연계방식','통화방식'],true); return valOK(w)? (/양방향/.test(String(w))? '🔔 양방향 통화' : '🔔 '+String(w)) : null; }},
-           {fn:(r,pv)=>{ const k=pv(r,['설치장소유형','장소유형','설치장소구분'],true); return valOK(k)? '📍 '+String(k) : null; }},
-           {fn:(r,pv)=>{ const g=pv(r,['최종점검결과구분','최종점검결과','점검결과'],true); return valOK(g)&&/정상|양호/.test(String(g))? '✅ 최근 점검 정상' : null; }}],
+    chips:[{fn:(r,pv)=>{ const k=pv(r,['설치장소유형','장소유형','설치장소구분'],true); return valOK(k)? '📍 '+String(k) : null; }}],   /* 점검 결과·연계방식 해석은 넣지 않는다(담당자 요청, 2026-12-29) */
     addrTitle:'📍 설치 위치', telTitle:'📞 관리기관 전화', telLabel:'관리기관에 전화하기',
     guide:'위급할 때 비상벨을 누르면 관제센터와 바로 연결돼요<br>망설이지 말고 눌러 주세요',
-    pop:[['🔔','통화 방식',(r,pv)=>{ const w=pv(r,['연계방식','통화방식'],true); if(!valOK(w)) return null; return /양방향/.test(String(w))? '양방향 통화 — 관제센터 직원과 바로 말할 수 있어요' : String(w); }],
+    pop:[['🔔','연계 방식',['연계방식','통화방식']],   /* 자료 값 그대로(예: 양방향) — 통화 가능 여부는 자료로 확인되지 않아 풀어 쓰지 않는다 */
          ['🚔','연계 기관',linkTxt],
          ['➕','부가 기능',['부가기능','부가기능명']],
          ['📍','장소 유형',['설치장소유형','장소유형','설치장소구분']],
          ['🗓️','설치 연도',(r,pv)=>{ const y=pv(r,['안전비상벨설치년도','설치년도','설치연도','설치년월'],true); if(!valOK(y)) return null; const n=cctvNum(y); return n>1950&&n<2100? n+'년' : (cctvYm(y)||null); }],
-         ['🔧','최근 점검',(r,pv)=>{ const d=epochYmd(pv(r,['최종점검일자','점검일자','최종점검일'],true)), g=pv(r,['최종점검결과구분','최종점검결과','점검결과'],true); return [d,valOK(g)? String(g) : null].filter(Boolean).join(' · ')||null; }],
          ['🏛️','관리기관',['관리기관명','관리기관','관리부서','운영기관']]],
     hidePat:/관리번호|위도|경도|좌표|기준일|제공기관|데이터|objectid|globalid|shape|설치목적|연계|부가기능|장소유형|설치년도|설치연도|점검|관리기관|행정동|법정동|코드$|^번호$|연번/i,
     foot:'장난으로 누르면 출동 공백이 생겨요. 위급할 땐 112·119 신고도 함께 하세요',
